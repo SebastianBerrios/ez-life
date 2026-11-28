@@ -5,8 +5,11 @@ import { LocalSharedMovementRepository } from '../../infrastructure/repositories
 import type { SharedMovement } from '../../core/domain/models/types';
 import { calculateSharedBalance, PairBalance } from '../../core/use-cases/calculateSharedBalance';
 import { buildSharedSpaceSummary, formatSharedMovementSplit } from '../../core/use-cases/formatSharedSpacePhrases';
+import { maskMoneyText } from '../../core/use-cases/formatMoney';
 import { formatShortDate } from '../../core/use-cases/formatMovementWhen';
+import { useHideAmounts } from '../hooks/useHideAmounts';
 import { useSharedSpaceRealtime } from '../hooks/useSharedSpaceRealtime';
+import { HideAmountsToggle } from './summary/HideAmountsToggle';
 import { Panel } from '@/components/ui/panel';
 import { Money } from '@/components/ui/money';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -24,6 +27,7 @@ interface Props {
  * (no tables or hard dividers), preserving best-effort realtime over local offline-first data.
  */
 export default function SharedSpaceBalances({ spaceId, currentUserId, refreshKey, memberNames }: Props) {
+  const { hidden, toggle: toggleHidden } = useHideAmounts();
   const [movements, setMovements] = useState<SharedMovement[]>([]);
   const [balances, setBalances] = useState<PairBalance[]>([]);
   const [loading, setLoading] = useState(true);
@@ -67,7 +71,10 @@ export default function SharedSpaceBalances({ spaceId, currentUserId, refreshKey
         className="gap-3 p-5"
       >
         <div className="space-y-1" data-testid="shared-balances-hero">
-          <p className="text-sm font-medium text-muted-foreground">Tu saldo en este espacio</p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-sm font-medium text-muted-foreground">Tu saldo en este espacio</p>
+            <HideAmountsToggle hidden={hidden} onToggle={toggleHidden} className="-my-2 -mr-2" />
+          </div>
           <p
             className={cn(
               'font-fredoka text-headline-lg-mobile md:text-headline-lg',
@@ -78,7 +85,7 @@ export default function SharedSpaceBalances({ spaceId, currentUserId, refreshKey
                   : 'text-foreground',
             )}
           >
-            {summary.heroPhrase}
+            {hidden ? maskMoneyText(summary.heroPhrase) : summary.heroPhrase}
           </p>
         </div>
 
@@ -90,10 +97,11 @@ export default function SharedSpaceBalances({ spaceId, currentUserId, refreshKey
                 className="flex items-center justify-between gap-3 rounded-2xl bg-surface-2/60 px-4 py-3"
               >
                 <span className="min-w-0 break-words text-sm font-medium text-foreground">
-                  {pair.phrase}
+                  {hidden ? maskMoneyText(pair.phrase) : pair.phrase}
                 </span>
                 <Money
                   cents={pair.amountCents}
+                  hidden={hidden}
                   sign="never"
                   tone={pair.tone === 'positive' ? 'income' : pair.tone === 'negative' ? 'expense' : 'neutral'}
                   size="sm"
@@ -109,29 +117,33 @@ export default function SharedSpaceBalances({ spaceId, currentUserId, refreshKey
         <Panel aria-label="Movimientos compartidos" data-testid="shared-movements-list" className="gap-3 p-5">
           <h3 className="font-fredoka text-headline-sm text-foreground">Movimientos compartidos</h3>
           <ul className="flex flex-col gap-2">
-            {movements.map((m) => (
-              <li
-                key={m.id}
-                data-testid={`shared-movement-${m.id}`}
-                className="flex items-center justify-between gap-3 rounded-2xl bg-surface-2/60 px-4 py-3"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-foreground">
-                    {formatSharedMovementSplit(m, currentUserId, memberNames)}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    {m.type === 'income' ? 'Ingreso' : 'Gasto'} · {formatShortDate(new Date(m.date))}
-                  </p>
-                </div>
-                <Money
-                  cents={m.total_amount_cents}
-                  sign="never"
-                  tone={m.type === 'income' ? 'income' : 'expense'}
-                  size="sm"
-                  className="shrink-0 font-semibold"
-                />
-              </li>
-            ))}
+            {movements.map((m) => {
+              const splitPhrase = formatSharedMovementSplit(m, currentUserId, memberNames);
+              return (
+                <li
+                  key={m.id}
+                  data-testid={`shared-movement-${m.id}`}
+                  className="flex items-center justify-between gap-3 rounded-2xl bg-surface-2/60 px-4 py-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-foreground">
+                      {hidden ? maskMoneyText(splitPhrase) : splitPhrase}
+                    </p>
+                    <p className="text-xs text-muted-foreground">
+                      {m.type === 'income' ? 'Ingreso' : 'Gasto'} · {formatShortDate(new Date(m.date))}
+                    </p>
+                  </div>
+                  <Money
+                    cents={m.total_amount_cents}
+                    hidden={hidden}
+                    sign="never"
+                    tone={m.type === 'income' ? 'income' : 'expense'}
+                    size="sm"
+                    className="shrink-0 font-semibold"
+                  />
+                </li>
+              );
+            })}
           </ul>
         </Panel>
       )}

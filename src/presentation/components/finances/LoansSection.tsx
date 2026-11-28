@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Money } from '@/components/ui/money';
 import type { FinancesHeroSummary } from '../../../core/use-cases/buildFinancesHero';
 import { formatCreditCardPhrase } from '../../../core/use-cases/formatFinancesPhrases';
+import { maskMoneyText } from '../../../core/use-cases/formatMoney';
 import InstallmentLoanList from '../InstallmentLoanList';
 import DebtList from '../DebtList';
 
@@ -17,6 +18,7 @@ interface Props {
   hasLoansOrDebts: boolean;
   installmentRefreshKey: number;
   debtRefreshKey: number;
+  hidden?: boolean;
   onNewInstallmentLoan: () => void;
   onNewDebt: () => void;
   onAddCreditLimit?: (accountId: string) => void;
@@ -29,6 +31,7 @@ export default function LoansSection({
   hasLoansOrDebts,
   installmentRefreshKey,
   debtRefreshKey,
+  hidden = false,
   onNewInstallmentLoan,
   onNewDebt,
   onAddCreditLimit,
@@ -40,7 +43,7 @@ export default function LoansSection({
       <Panel data-testid="loans-hero" className="gap-3 p-5">
         <div className="space-y-1">
           <p className="text-sm font-medium text-muted-foreground">Total que debes</p>
-          <Money cents={hero.totalOwedCents} size="lg" className="text-display-hero-mobile md:text-display-hero" />
+          <Money cents={hero.totalOwedCents} hidden={hidden} size="lg" className="text-display-hero-mobile md:text-display-hero" />
           <p className="text-sm text-muted-foreground">
             Suma de tus préstamos en cuotas, tarjetas de crédito y deudas por pagar.
           </p>
@@ -61,36 +64,39 @@ export default function LoansSection({
             <p className="text-sm font-medium text-muted-foreground">Te deben</p>
             <p className="text-xs text-muted-foreground">Préstamos informales por cobrar</p>
           </div>
-          <Money cents={hero.totalOwedToMeCents} size="md" tone="income" className="font-semibold" />
+          <Money cents={hero.totalOwedToMeCents} hidden={hidden} size="md" tone="income" className="font-semibold" />
         </Panel>
       )}
 
       {hero.creditCards.length > 0 && (
         <div className="flex flex-col gap-2.5" data-testid="credit-cards-section">
           <p className="px-1 text-xs font-medium text-muted-foreground">Tarjetas de crédito</p>
-          {hero.creditCards.map((card) => (
-            <Panel key={card.accountId} className="gap-2 p-5" data-testid={`credit-card-${card.accountId}`}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-primary">
-                    <CreditCard className="size-4" />
-                  </span>
-                  <h4 className="font-fredoka text-headline-sm text-foreground">{card.name}</h4>
+          {hero.creditCards.map((card) => {
+            const rawPhrase = formatCreditCardPhrase(card);
+            return (
+              <Panel key={card.accountId} className="gap-2 p-5" data-testid={`credit-card-${card.accountId}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-primary">
+                      <CreditCard className="size-4" />
+                    </span>
+                    <h4 className="font-fredoka text-headline-sm text-foreground">{card.name}</h4>
+                  </div>
+                  {card.creditLimitCents === undefined && onAddCreditLimit && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => onAddCreditLimit(card.accountId)}
+                    >
+                      Agregar línea de crédito
+                    </Button>
+                  )}
                 </div>
-                {card.creditLimitCents === undefined && onAddCreditLimit && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => onAddCreditLimit(card.accountId)}
-                  >
-                    Agregar línea de crédito
-                  </Button>
-                )}
-              </div>
-              <p className="text-sm text-muted-foreground">{formatCreditCardPhrase(card)}</p>
-            </Panel>
-          ))}
+                <p className="text-sm text-muted-foreground">{hidden ? maskMoneyText(rawPhrase) : rawPhrase}</p>
+              </Panel>
+            );
+          })}
         </div>
       )}
 
@@ -106,8 +112,8 @@ export default function LoansSection({
         />
       ) : (
         <div className="flex flex-col gap-4">
-          <InstallmentLoanList key={`installments-${installmentRefreshKey}`} userId={userId} />
-          <DebtList key={`debts-${debtRefreshKey}`} userId={userId} hideEmpty />
+          <InstallmentLoanList key={`installments-${installmentRefreshKey}`} userId={userId} hidden={hidden} />
+          <DebtList key={`debts-${debtRefreshKey}`} userId={userId} hideEmpty hidden={hidden} />
         </div>
       )}
     </section>

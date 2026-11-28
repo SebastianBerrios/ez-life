@@ -9,8 +9,10 @@ import { parseMoney } from '../../core/use-cases/parseMoney';
 import { formatShortDate } from '../../core/use-cases/formatMovementWhen';
 import { dueDayStart } from '../../core/use-cases/calendar';
 import { formatInformalDebtPhrase } from '../../core/use-cases/formatFinancesPhrases';
+import { maskMoneyText } from '../../core/use-cases/formatMoney';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Money } from '@/components/ui/money';
 import { Panel } from '@/components/ui/panel';
@@ -21,13 +23,16 @@ import { onLocalChanges } from '../../infrastructure/db/localChanges';
 interface Props {
   userId: string;
   hideEmpty?: boolean;
+  hidden?: boolean;
 }
 
-export default function DebtList({ userId, hideEmpty = false }: Props) {
+export default function DebtList({ userId, hideEmpty = false, hidden = false }: Props) {
   const [debts, setDebts] = useState<Debt[]>([]);
   const [loading, setLoading] = useState(true);
   const [paymentDrafts, setPaymentDrafts] = useState<Record<string, string>>({});
   const [paymentErrors, setPaymentErrors] = useState<Record<string, string>>({});
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const loadDebts = useCallback(async () => {
     try {
@@ -45,14 +50,15 @@ export default function DebtList({ userId, hideEmpty = false }: Props) {
     return onLocalChanges(['debts'], loadDebts);
   }, [loadDebts]);
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('¿Seguro que deseas eliminar este préstamo?')) return;
+  const confirmDelete = async () => {
+    if (!pendingDeleteId) return;
+    setDeleteError(null);
     try {
       const repo = new LocalDebtRepository();
-      await repo.delete(id);
+      await repo.delete(pendingDeleteId);
       await loadDebts();
     } catch (err) {
-      if (err instanceof Error) alert(err.message);
+      setDeleteError(err instanceof Error ? err.message : 'No se pudo eliminar el préstamo.');
     }
   };
 
@@ -101,11 +107,13 @@ export default function DebtList({ userId, hideEmpty = false }: Props) {
   return (
     <div className="flex flex-col gap-3" data-testid="debts">
       <p className="px-1 text-xs font-medium text-muted-foreground">Deudas informales</p>
+      {deleteError && <p role="alert" className="text-body-sm text-destructive">{deleteError}</p>}
       {debts.map(debt => {
         const remaining = Math.max(0, debt.amount - debt.settled_amount);
         const isSettled = remaining <= 0;
         const settledPercent = debt.amount > 0 ? Math.min(100, Math.round((debt.settled_amount * 100) / debt.amount)) : 0;
-        const phrase = formatInformalDebtPhrase(debt);
+        const rawPhrase = formatInformalDebtPhrase(debt);
+        const phrase = hidden ? maskMoneyText(rawPhrase) : rawPhrase;
 
         return (
           <Panel key={debt.id} className="gap-4 p-5" data-testid={`debt-${debt.id}`}>
@@ -129,7 +137,7 @@ export default function DebtList({ userId, hideEmpty = false }: Props) {
               <Button
                 variant="ghost"
                 size="sm"
-                onClick={() => handleDelete(debt.id)}
+                onClick={() => { setDeleteError(null); setPendingDeleteId(debt.id); }}
                 className="text-destructive hover:bg-destructive/10 hover:text-destructive"
               >
                 Borrar
@@ -139,11 +147,11 @@ export default function DebtList({ userId, hideEmpty = false }: Props) {
             <div className="flex flex-col gap-1.5">
               <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 text-sm">
                 <span className="flex items-baseline gap-1.5 text-foreground">
-                  <Money cents={remaining} size="sm" className="font-semibold" />
+                  <Money cents={remaining} hidden={hidden} size="sm" className="font-semibold" />
                   <span className="text-muted-foreground">pendiente</span>
                 </span>
                 <span className="text-xs text-muted-foreground">
-                  de <Money cents={debt.amount} size="sm" className="text-muted-foreground" />
+                  de <Money cents={debt.amount} hidden={hidden} size="sm" className="text-muted-foreground" />
                 </span>
               </div>
               <Progress value={settledPercent} aria-label={`Devuelto de ${debt.counterparty_name}`} />
@@ -182,6 +190,15 @@ export default function DebtList({ userId, hideEmpty = false }: Props) {
           </Panel>
         );
       })}
+
+      <ConfirmDialog
+        open={pendingDeleteId !== null}
+        onOpenChange={(open) => { if (!open) setPendingDeleteId(null); }}
+        title="Eliminar préstamo"
+        description="¿Seguro que deseas eliminar este préstamo?"
+        confirmLabel="Eliminar"
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

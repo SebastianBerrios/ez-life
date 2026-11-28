@@ -1,11 +1,15 @@
 'use client';
 
 import React from 'react';
+import dynamic from 'next/dynamic';
 import { BarChart3 } from 'lucide-react';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
-import HabitDashboard from '../HabitDashboard';
-import TaskDashboard from '../TaskDashboard';
-import GoalDashboard from '../GoalDashboard';
+import { Skeleton } from '@/components/ui/skeleton';
+
+const ChartFallback = () => <Skeleton className="h-48 w-full rounded-card" />;
+const HabitDashboard = dynamic(() => import('../HabitDashboard'), { loading: ChartFallback });
+const TaskDashboard = dynamic(() => import('../TaskDashboard'), { loading: ChartFallback });
+const GoalDashboard = dynamic(() => import('../GoalDashboard'), { loading: ChartFallback });
 
 /**
  * "Analítica": full dashboards of habits, tasks and goals, collapsed by default inside

@@ -1,7 +1,6 @@
 'use client';
 
 import React from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
 import { Skeleton } from '@/components/ui/skeleton';
 import type { QuickRecordKind, QuickRecordTab } from './QuickRecordSheet';
 import type { FinancesTab } from './FinancesScreen';
@@ -59,7 +58,6 @@ export default function Dashboard({
 }: Props) {
   const { loading, view, register, skip, dismissChecklist } = useSummaryData(userId, refDateProp);
   const { hidden, toggle } = useHideAmounts();
-  const prefersReducedMotion = useReducedMotion();
 
   if (loading) {
     return (
@@ -76,11 +74,8 @@ export default function Dashboard({
   }
 
   return (
-    <motion.div
-      initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: prefersReducedMotion ? 0 : 0.25 }}
-      className="mx-auto w-full max-w-[720px] space-y-4 md:space-y-5"
+    <div
+      className="mx-auto w-full max-w-[720px] space-y-4 md:space-y-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200"
       data-testid="summary-dashboard"
     >
       <h1 className="sr-only">Resumen</h1>
@@ -123,6 +118,6 @@ export default function Dashboard({
         onOpenStep={key => onCompleteSetup?.(key)}
         onDismiss={() => void dismissChecklist()}
       />
-    </motion.div>
+    </div>
   );
 }

@@ -6,6 +6,7 @@ import { LocalSharedSpaceRepository } from '../../infrastructure/repositories/lo
 import { LocalMembershipRepository } from '../../infrastructure/repositories/local/LocalMembershipRepository';
 import { SharedSpace } from '../../core/domain/models/types';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Button } from '@/components/ui/button';
 
 interface Props {
@@ -16,6 +17,7 @@ interface Props {
 
 export default function SharedSpaceSettings({ space, onChanged, onLeft }: Props) {
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [confirmLeaveOpen, setConfirmLeaveOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleToggleMode = async () => {
@@ -34,7 +36,6 @@ export default function SharedSpaceSettings({ space, onChanged, onLeft }: Props)
   };
 
   const handleLeave = async () => {
-    if (!window.confirm('¿Seguro que quieres abandonar este espacio? Las deudas pendientes quedan visibles en tu historial.')) return;
     setIsSubmitting(true);
     setError(null);
     try {
@@ -74,10 +75,20 @@ export default function SharedSpaceSettings({ space, onChanged, onLeft }: Props)
 
         {error && <p role="alert" className="text-body-md text-destructive">{error}</p>}
 
-        <Button variant="destructive" className="w-full" onClick={handleLeave} disabled={isSubmitting}>
+        <Button variant="destructive" className="w-full" onClick={() => setConfirmLeaveOpen(true)} disabled={isSubmitting}>
           Abandonar espacio
         </Button>
       </div>
+
+      <ConfirmDialog
+        open={confirmLeaveOpen}
+        onOpenChange={setConfirmLeaveOpen}
+        title="Abandonar espacio"
+        description="¿Seguro que quieres abandonar este espacio? Las deudas pendientes quedan visibles en tu historial."
+        confirmLabel="Abandonar"
+        busy={isSubmitting}
+        onConfirm={handleLeave}
+      />
     </CollapsibleSection>
   );
 }

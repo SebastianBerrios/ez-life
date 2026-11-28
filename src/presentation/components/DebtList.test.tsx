@@ -129,16 +129,20 @@ describe('DebtList', () => {
     await waitFor(() => expect(recordSettlement).toHaveBeenCalledWith('debt-1', 7500));
   });
 
-  it('deletes after confirmation only', async () => {
+  it('deletes after confirmation only (via accessible ConfirmDialog, no window.confirm)', async () => {
     const user = userEvent.setup();
     mockRepo();
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
     render(<DebtList userId="u1" />);
 
     await user.click(await screen.findByRole('button', { name: 'Borrar' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(remove).not.toHaveBeenCalled();
+
     await user.click(screen.getByRole('button', { name: 'Borrar' }));
+    const confirmDialog = await screen.findByRole('dialog');
+    await user.click(within(confirmDialog).getByRole('button', { name: 'Eliminar' }));
     await waitFor(() => expect(remove).toHaveBeenCalledWith('debt-1'));
-    expect(confirm).toHaveBeenCalledTimes(2);
   });
 });

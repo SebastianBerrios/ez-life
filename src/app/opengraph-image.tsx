@@ -1,25 +1,17 @@
 import { ImageResponse } from 'next/og';
 
-// Open Graph preview image (FR-003) — generated with Next.js App Router's
-// native `opengraph-image` file convention instead of a static image file,
-// since no designed logo asset exists yet (spec.md Assumptions defers visual
-// design). Next.js serves this automatically and wires it into the page's
-// metadata without any manual URL configuration (research.md §4). Zero new
-// dependencies — `next/og` ships with Next.js (Principio VII).
-//
-// `runtime = 'edge'` is required here: the Node.js runtime's `@vercel/og`
-// asset resolution throws `TypeError: Invalid URL` during `next build` on
-// Windows (confirmed while building this feature), because it resolves its
-// default font via `fileURLToPath(new URL(...))` in a way that breaks on
-// Windows paths. The edge runtime uses a different, working resolution path.
 export const runtime = 'edge';
-export const alt = 'ez-life';
+export const alt = 'ez-life · Tus finanzas, sin complicaciones';
 export const size = {
   width: 1200,
   height: 630,
 };
 export const contentType = 'image/png';
 
+/**
+ * Open Graph preview card (1200x630) aligned with the warm cream / deep plum /
+ * pastel green palette (specs 013–015).
+ */
 export default function OpengraphImage() {
   return new ImageResponse(
     (
@@ -29,27 +21,62 @@ export default function OpengraphImage() {
           height: '100%',
           display: 'flex',
           flexDirection: 'column',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 24,
-          background: 'hsl(38, 30%, 96%)',
+          justifyContent: 'space-between',
+          padding: 72,
+          background: '#FBF5EA',
+          color: '#3A2745',
         }}
       >
-        <span style={{ fontSize: 120 }}>🌿</span>
-        <span
-          style={{
-            fontSize: 88,
-            fontWeight: 800,
-            color: 'hsl(25, 25%, 15%)',
-          }}
-        >
-          ez-life
-        </span>
-        <span style={{ fontSize: 36, color: 'hsl(155, 38%, 40%)' }}>
-          Tu finanzas, sin complicaciones.
-        </span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
+          <div
+            style={{
+              width: 72,
+              height: 72,
+              borderRadius: 20,
+              background: '#241A2B',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <svg width="48" height="48" viewBox="0 0 24 24" fill="none">
+              <path
+                d="M4.5 14.5C6.2 17.4 9.1 19 12.2 19C16.2 19 19.3 16.2 19.8 12.2"
+                stroke="#8ED1A4"
+                strokeWidth="2.3"
+                strokeLinecap="round"
+              />
+              <circle cx="9.2" cy="9.2" r="2.5" fill="#FBF5EA" />
+              <circle cx="16.4" cy="8.4" r="2.1" fill="#8ED1A4" />
+            </svg>
+          </div>
+          <span style={{ fontSize: 52, fontWeight: 700, letterSpacing: '-0.02em', color: '#3A2745' }}>
+            ez<span style={{ color: '#1E6B44' }}>·</span>life
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+          <span style={{ fontSize: 66, fontWeight: 800, lineHeight: 1.08, color: '#3A2745' }}>
+            Tus finanzas, sin complicaciones.
+          </span>
+          <span style={{ fontSize: 30, color: '#63506E' }}>
+            Regla 50/30/20, cuentas, espacio compartido, hábitos y metas — incluso sin internet.
+          </span>
+        </div>
+
+        <div style={{ display: 'flex', gap: 16 }}>
+          <div style={{ background: '#DCF2E3', color: '#1E4A32', padding: '12px 24px', borderRadius: 999, fontSize: 22, fontWeight: 600 }}>
+            100% offline-first
+          </div>
+          <div style={{ background: '#DDEBFA', color: '#1F3B57', padding: '12px 24px', borderRadius: 999, fontSize: 22, fontWeight: 600 }}>
+            Regla 50/30/20
+          </div>
+          <div style={{ background: '#F8E0EC', color: '#5A2142', padding: '12px 24px', borderRadius: 999, fontSize: 22, fontWeight: 600 }}>
+            Espacio familiar
+          </div>
+        </div>
       </div>
     ),
-    { ...size }
+    { ...size },
   );
 }

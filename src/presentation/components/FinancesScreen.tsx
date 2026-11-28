@@ -5,6 +5,7 @@ import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { buildMovementsCsv } from '../../core/use-cases/exportMovements';
 import { useFinancesData } from '../hooks/useFinancesData';
+import { useHideAmounts } from '../hooks/useHideAmounts';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import type { MovementFocus } from '../../core/use-cases/paletteCommand';
 import { downloadTextFile } from '../lib/downloadTextFile';
@@ -64,6 +65,7 @@ export default function FinancesScreen({
   onFocusHandled,
 }: Props) {
   const online = useOnlineStatus();
+  const { hidden, toggle: toggleHidden } = useHideAmounts();
   const { loading, view, reload } = useFinancesData(userId, refDate, movementsRefreshKey);
 
   const [tab, setTab] = useState<FinancesTab>(initialTab);
@@ -102,6 +104,8 @@ export default function FinancesScreen({
         exporting={exporting}
         exportError={exportError}
         onExport={() => { void handleExport(); }}
+        hidden={hidden}
+        onToggleHidden={toggleHidden}
       />
 
       <Segmented
@@ -127,6 +131,7 @@ export default function FinancesScreen({
             lookups={view.lookups}
             today={view.today}
             loading={loading}
+            hidden={hidden}
             onChanged={() => { void reload(); }}
             onNewMovement={onNewMovement}
             focusId={focus?.id}
@@ -135,7 +140,7 @@ export default function FinancesScreen({
           />
         )}
         {tab === 'budget' && (
-          <RuleSection rule={view.rule} savingsBucketIds={view.savingsBucketIds} />
+          <RuleSection rule={view.rule} savingsBucketIds={view.savingsBucketIds} hidden={hidden} />
         )}
         {tab === 'loans' && (
           <LoansSection
@@ -144,6 +149,7 @@ export default function FinancesScreen({
             hasLoansOrDebts={hasLoansOrDebts}
             installmentRefreshKey={installmentLoansRefreshKey}
             debtRefreshKey={debtsRefreshKey}
+            hidden={hidden}
             onNewInstallmentLoan={() => setShowInstallmentLoanForm(true)}
             onNewDebt={() => setShowDebtForm(true)}
             onAddCreditLimit={onAddCreditLimit}

@@ -10,8 +10,10 @@ import { parseMoney } from '../../core/use-cases/parseMoney';
 import { pickPrimaryAccount } from '../../core/use-cases/pickPrimaryAccount';
 import { formatShortDate } from '../../core/use-cases/formatMovementWhen';
 import { formatInstallmentLoanPhrase } from '../../core/use-cases/formatFinancesPhrases';
+import { maskMoneyText } from '../../core/use-cases/formatMoney';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Money } from '@/components/ui/money';
@@ -25,9 +27,10 @@ import InstallmentLoanForm from './InstallmentLoanForm';
 
 interface Props {
   userId: string;
+  hidden?: boolean;
 }
 
-export default function InstallmentLoanList({ userId }: Props) {
+export default function InstallmentLoanList({ userId, hidden = false }: Props) {
   const [loans, setLoans] = useState<InstallmentLoan[]>([]);
   const [accounts, setAccounts] = useState<PaymentAccount[]>([]);
   const [loading, setLoading] = useState(true);
@@ -48,6 +51,8 @@ export default function InstallmentLoanList({ userId }: Props) {
   const [historyOpenFor, setHistoryOpenFor] = useState<string | null>(null);
 
   const [editingLoan, setEditingLoan] = useState<InstallmentLoan | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   const activeAccounts = accounts.filter(a => !a.archived && !a.deleted_at);
   const primaryAccountId = pickPrimaryAccount(accounts, userId)?.id ?? activeAccounts[0]?.id ?? '';
@@ -143,14 +148,15 @@ export default function InstallmentLoanList({ userId }: Props) {
     setHistoryOpenFor(loan.id);
   };
 
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('¿Seguro que deseas eliminar este préstamo?')) return;
+  const confirmDelete = async () => {
+    if (!pendingDeleteId) return;
+    setDeleteError(null);
     try {
       const repo = new LocalInstallmentLoanRepository();
-      await repo.delete(id);
+      await repo.delete(pendingDeleteId);
       await loadLoans();
     } catch (err) {
-      console.error(err);
+      setDeleteError(err instanceof Error ? err.message : 'No se pudo eliminar el préstamo.');
     }
   };
 
@@ -169,11 +175,13 @@ export default function InstallmentLoanList({ userId }: Props) {
   return (
     <div className="flex flex-col gap-3" data-testid="installment-loans">
       <p className="px-1 text-xs font-medium text-muted-foreground">Préstamos en cuotas</p>
+      {deleteError && <p role="alert" className="text-body-sm text-destructive">{deleteError}</p>}
       {loans.map(loan => {
         const isSettled = loan.status === 'settled';
         const paid = Math.max(0, loan.installment_count - loan.remaining_installments);
         const paidPercent = loan.installment_count > 0 ? Math.round((paid * 100) / loan.installment_count) : 0;
-        const phrase = formatInstallmentLoanPhrase(loan);
+        const rawPhrase = formatInstallmentLoanPhrase(loan);
+        const phrase = hidden ? maskMoneyText(rawPhrase) : rawPhrase;
 
         return (
           <Panel key={loan.id} className="gap-4 p-5" data-testid={`installment-loan-${loan.id}`}>
@@ -197,7 +205,7 @@ export default function InstallmentLoanList({ userId }: Props) {
                 <Button
                   variant="ghost"
                   size="sm"
-                  onClick={() => handleDelete(loan.id)}
+                  onClick={() => { setDeleteError(null); setPendingDeleteId(loan.id); }}
                   className="text-destructive hover:bg-destructive/10 hover:text-destructive"
                 >
                   Borrar
@@ -207,10 +215,10 @@ export default function InstallmentLoanList({ userId }: Props) {
 
             <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm text-muted-foreground">
               <span>
-                Cuota actual: <Money cents={loan.installment_amount} size="sm" className="font-semibold text-foreground" />
+                Cuota actual: <Money cents={loan.installment_amount} hidden={hidden} size="sm" className="font-semibold text-foreground" />
               </span>
               <span>
-                Original: <Money cents={loan.amount} size="sm" className="text-foreground" />
+                Original: <Money cents={loan.amount} hidden={hidden} size="sm" className="text-foreground" />
                 {loan.interest_rate !== undefined && ` · ${loan.interest_rate}%`}
               </span>
             </div>
@@ -237,7 +245,7 @@ export default function InstallmentLoanList({ userId }: Props) {
                 {(paymentHistory[loan.id] ?? []).map(payment => (
                   <li key={payment.id} className="flex flex-wrap items-baseline gap-x-2 text-body-sm text-muted-foreground">
                     <span className="text-xs">{formatShortDate(new Date(payment.date))}</span>
-                    <Money cents={payment.amount} size="sm" className="text-foreground" />
+                    <Money cents={payment.amount} hidden={hidden} size="sm" className="text-foreground" />
                     <span>· {payment.kind === 'installment' ? 'Cuota' : 'Abono a capital'}</span>
                   </li>
                 ))}
@@ -402,6 +410,15 @@ export default function InstallmentLoanList({ userId }: Props) {
           </SheetContent>
         </Sheet>
       )}
+
+      <ConfirmDialog
+        open={pendingDeleteId !== null}
+        onOpenChange={(open) => { if (!open) setPendingDeleteId(null); }}
+        title="Eliminar préstamo"
+        description="¿Seguro que deseas eliminar este préstamo?"
+        confirmLabel="Eliminar"
+        onConfirm={confirmDelete}
+      />
     </div>
   );
 }

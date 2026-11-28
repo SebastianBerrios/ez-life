@@ -1,17 +1,5 @@
 import { ImageResponse } from 'next/og';
 
-// Favicon (FR-001, FR-002) — generated with Next.js App Router's native
-// `icon` file convention instead of a static image file, since no designed
-// logo asset exists yet (spec.md Assumptions defers visual design). Renders
-// the app's only existing brand mark (the leaf emoji next to "ez-life" in
-// LoginScreen.tsx) on the app's primary brand color. Zero new dependencies —
-// `next/og` ships with Next.js (Principio VII).
-//
-// `runtime = 'edge'` is required here: the Node.js runtime's `@vercel/og`
-// asset resolution throws `TypeError: Invalid URL` during `next build` on
-// Windows (confirmed while building this feature), because it resolves its
-// default font via `fileURLToPath(new URL(...))` in a way that breaks on
-// Windows paths. The edge runtime uses a different, working resolution path.
 export const runtime = 'edge';
 export const size = {
   width: 32,
@@ -19,6 +7,10 @@ export const size = {
 };
 export const contentType = 'image/png';
 
+/**
+ * Brand favicon aligned with the warm cream / deep plum / pastel green visual
+ * identity (specs 013–015). Pure vector geometry, zero emojis.
+ */
 export default function Icon() {
   return new ImageResponse(
     (
@@ -29,13 +21,22 @@ export default function Icon() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          background: 'hsl(155, 38%, 40%)',
-          borderRadius: '20%',
+          background: '#241A2B',
+          borderRadius: 8,
         }}
       >
-        <span style={{ fontSize: 22 }}>🌿</span>
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+          <path
+            d="M4.5 14.5C6.2 17.4 9.1 19 12.2 19C16.2 19 19.3 16.2 19.8 12.2"
+            stroke="#8ED1A4"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+          />
+          <circle cx="9.2" cy="9.2" r="2.6" fill="#FBF5EA" />
+          <circle cx="16.4" cy="8.4" r="2.2" fill="#8ED1A4" />
+        </svg>
       </div>
     ),
-    { ...size }
+    { ...size },
   );
 }

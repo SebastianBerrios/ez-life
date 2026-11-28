@@ -75,17 +75,20 @@ describe('IncomeSourceSettings', () => {
     expect(screen.getByRole('button', { name: 'Agregar fuente' })).toBeInTheDocument();
   });
 
-  it('deletes only after confirmation', async () => {
+  it('deletes only after confirmation via ConfirmDialog', async () => {
     const user = userEvent.setup();
     await new LocalIncomeSourceRepository().save({ id: '', user_id: U, name: 'Sueldo', amount: 300000 });
     render(<IncomeSourceSettings userId={U} />);
 
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
     await user.click(await screen.findByRole('button', { name: 'Eliminar Sueldo' }));
+    const cancelDialog = await screen.findByRole('dialog');
+    await user.click(within(cancelDialog).getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(screen.getByText('Sueldo')).toBeInTheDocument();
 
-    vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
     await user.click(screen.getByRole('button', { name: 'Eliminar Sueldo' }));
+    const confirmDialog = await screen.findByRole('dialog');
+    await user.click(within(confirmDialog).getByRole('button', { name: 'Eliminar' }));
     await waitFor(() => expect(screen.queryByText('Sueldo')).toBeNull());
   });
 });

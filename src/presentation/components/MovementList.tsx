@@ -10,8 +10,9 @@ import {
   categoryOptions, countByFilter, DEFAULT_SELECTION, isSelectionActive, selectMovements, type MovementSelection,
 } from '../../core/use-cases/filterMovements';
 import { groupByDay } from '../../core/use-cases/groupMovementsByDay';
-import { formatMoney } from '../../core/use-cases/formatMoney';
+import { formatMoney, MASKED_AMOUNT } from '../../core/use-cases/formatMoney';
 import { Panel } from '@/components/ui/panel';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Money } from '@/components/ui/money';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,6 +29,8 @@ interface Props {
   /** Moment "Hoy"/"Ayer" are relative to. */
   today: Date;
   loading: boolean;
+  /** Hides monetary amounts when privacy / discreet mode is enabled. */
+  hidden?: boolean;
   /** Called after an edit or delete so the screen can refresh its data. */
   onChanged: () => void;
   /** Opens the quick record sheet from the empty state. */
@@ -61,10 +64,11 @@ function emptyMessage(selection: MovementSelection): string {
  * and day-grouped warm cards across all viewports (no rigid table).
  */
 export default function MovementList({
-  userId, movements, lookups, today, loading, onChanged, onNewMovement, focusId, focusNonce, onFocusHandled,
+  userId, movements, lookups, today, loading, hidden = false, onChanged, onNewMovement, focusId, focusNonce, onFocusHandled,
 }: Props) {
   const [selection, setSelection] = useState<MovementSelection>(DEFAULT_SELECTION);
   const [editing, setEditing] = useState<Movement | undefined>();
+  const [pendingDelete, setPendingDelete] = useState<Movement | null>(null);
   const [error, setError] = useState('');
   const [revealId, setRevealId] = useState<string | undefined>();
   const servedFocus = useRef<string | null>(null);
@@ -85,10 +89,10 @@ export default function MovementList({
     return { income, expense, net: income - expense };
   }, [selected]);
 
-  const handleDelete = async (movement: Movement) => {
-    if (!window.confirm('¿Seguro que deseas eliminar este movimiento?')) return;
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
     try {
-      await new LocalMovementRepository().delete(movement.id, userId);
+      await new LocalMovementRepository().delete(pendingDelete.id, userId);
       setError('');
       onChanged();
     } catch (err) {
@@ -114,7 +118,7 @@ export default function MovementList({
 
   useRevealTarget(revealId ? `movement-${revealId}` : undefined, focusNonce, true, () => setRevealId(undefined));
 
-  const actions = { onEdit: setEditing, onDelete: handleDelete };
+  const actions = { onEdit: setEditing, onDelete: (movement: Movement) => setPendingDelete(movement) };
   const filtered = isSelectionActive(selection);
 
   const editSheet = (
@@ -150,9 +154,9 @@ export default function MovementList({
         <p className="text-sm font-medium text-muted-foreground">
           {filtered ? 'Balance del filtro actual' : 'Balance del periodo'}
         </p>
-        <Money cents={filteredTotals.net} sign="always" tone="auto" size="lg" className="text-display-hero-mobile md:text-display-hero" />
+        <Money cents={filteredTotals.net} hidden={hidden} sign="always" tone="auto" size="lg" className="text-display-hero-mobile md:text-display-hero" />
         <p className="text-sm text-muted-foreground">
-          Ingresos {formatMoney(filteredTotals.income)} · Egresos {formatMoney(filteredTotals.expense)}
+          Ingresos {hidden ? MASKED_AMOUNT : formatMoney(filteredTotals.income)} · Egresos {hidden ? MASKED_AMOUNT : formatMoney(filteredTotals.expense)}
         </p>
       </Panel>
 
@@ -188,7 +192,7 @@ export default function MovementList({
                   <h3 className="px-1 text-xs font-medium text-muted-foreground">{group.label}</h3>
                   <ul className="flex flex-col gap-2">
                     {group.items.map(movement => (
-                      <MovementCard key={movement.id} movement={movement} lookups={lookups} {...actions} />
+                      <MovementCard key={movement.id} movement={movement} lookups={lookups} hidden={hidden} {...actions} />
                     ))}
                   </ul>
                 </section>
@@ -197,6 +201,15 @@ export default function MovementList({
           )}
         </>
       )}
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+        title="Eliminar movimiento"
+        description="¿Seguro que deseas eliminar este movimiento?"
+        confirmLabel="Eliminar"
+        onConfirm={confirmDelete}
+      />
     </section>
   );
 }

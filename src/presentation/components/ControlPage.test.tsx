@@ -38,7 +38,6 @@ async function renderControl(props: Partial<React.ComponentProps<typeof ControlP
 beforeEach(async () => {
   await db.delete();
   await db.open();
-  vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 afterEach(() => {
   vi.restoreAllMocks();

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Segmented } from '@/components/ui/segmented';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import type { Goal, Habit, SavingsGoal, Task } from '../../core/domain/models/types';
 import { useControlData } from '../hooks/useControlData';
 import { useRevealTarget } from '../hooks/useRevealTarget';
@@ -66,6 +67,8 @@ export default function ControlPage({ userId, onOpenQuickRecord, focus, focusNon
   const data = useControlData(userId);
   const [tab, setTab] = useState<ControlTab>(() => tabForFocus(focus) ?? 'habits');
   const [editing, setEditing] = useState<Editing | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<{ title: string; description: string; action: () => Promise<void> } | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     const nextTab = tabForFocus(focus);
@@ -88,18 +91,24 @@ export default function ControlPage({ userId, onOpenQuickRecord, focus, focusNon
   const open = (recordTab?: QuickRecordTab, kind?: QuickRecordKind) => (kind ? onOpenQuickRecord?.(recordTab, kind) : onOpenQuickRecord?.(recordTab));
   const closeEditor = () => setEditing(null);
 
-  const confirmDelete = async (message: string, action: () => Promise<void>) => {
-    if (!window.confirm(message)) return;
+  const requestDelete = (title: string, description: string, action: () => Promise<void>) => {
+    setActionError(null);
+    setPendingDelete({ title, description, action });
+  };
+
+  const executePendingDelete = async () => {
+    if (!pendingDelete) return;
     try {
-      await action();
+      await pendingDelete.action();
     } catch (error) {
-      if (error instanceof Error) window.alert(error.message);
+      setActionError(error instanceof Error ? error.message : 'No se pudo completar la eliminación.');
     }
   };
 
   return (
     <div className="space-y-4" data-testid="control-page">
       <ControlHeader view={view} />
+      {actionError && <p role="alert" className="text-body-sm text-destructive">{actionError}</p>}
 
       <TodayFocusCard
         view={view}
@@ -128,7 +137,7 @@ export default function ControlPage({ userId, onOpenQuickRecord, focus, focusNon
             onComplete={id => void data.completeHabit(id)}
             onNew={() => open('habit', 'habit')}
             onEdit={habit => setEditing({ kind: 'habit', item: habit })}
-            onDelete={habit => void confirmDelete('¿Seguro que deseas eliminar este hábito?', () => data.deleteHabit(habit.id))}
+            onDelete={habit => requestDelete('Eliminar hábito', '¿Seguro que deseas eliminar este hábito?', () => data.deleteHabit(habit.id))}
           />
         )}
 
@@ -141,7 +150,7 @@ export default function ControlPage({ userId, onOpenQuickRecord, focus, focusNon
             onDone={id => void data.completeTask(id)}
             onNew={() => open('habit', 'task')}
             onEdit={task => setEditing({ kind: 'task', item: task })}
-            onDelete={task => void confirmDelete('¿Seguro que deseas eliminar esta tarea?', () => data.deleteTask(task.id))}
+            onDelete={task => requestDelete('Eliminar tarea', '¿Seguro que deseas eliminar esta tarea?', () => data.deleteTask(task.id))}
             onStopRecurrence={task => void data.stopTaskRecurrence(task)}
             revealTaskId={focus?.kind === 'task' ? focus.id : undefined}
             revealNonce={focusNonce}
@@ -157,15 +166,24 @@ export default function ControlPage({ userId, onOpenQuickRecord, focus, focusNon
             onIncrement={goal => void data.incrementGoal(goal)}
             onToggleMilestone={(goal, milestoneId, done) => void data.toggleMilestone(goal, milestoneId, done)}
             onEditGoal={goal => setEditing({ kind: 'goal', item: goal })}
-            onDeleteGoal={goal => void confirmDelete('¿Seguro que deseas eliminar esta meta?', () => data.deleteGoal(goal.id))}
+            onDeleteGoal={goal => requestDelete('Eliminar meta', '¿Seguro que deseas eliminar esta meta?', () => data.deleteGoal(goal.id))}
             onEditSavings={goal => setEditing({ kind: 'savings-goal', item: goal })}
-            onDeleteSavings={goal => void confirmDelete('¿Seguro que deseas eliminar esta meta?', () => data.deleteSavingsGoal(goal.id))}
+            onDeleteSavings={goal => requestDelete('Eliminar meta de ahorro', '¿Seguro que deseas eliminar esta meta?', () => data.deleteSavingsGoal(goal.id))}
             onAllocate={() => open('expense')}
           />
         )}
       </div>
 
       <AnalyticsSection userId={userId} />
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => { if (!open) setPendingDelete(null); }}
+        title={pendingDelete?.title ?? 'Eliminar'}
+        description={pendingDelete?.description ?? ''}
+        confirmLabel="Eliminar"
+        onConfirm={executePendingDelete}
+      />
 
       <Sheet open={editing !== null} onOpenChange={next => { if (!next) closeEditor(); }}>
         <SheetContent>

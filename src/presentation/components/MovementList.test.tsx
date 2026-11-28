@@ -274,13 +274,14 @@ describe('MovementList', () => {
       await waitFor(() => expect(screen.queryByText('editing:m1')).toBeNull());
     });
 
-    it('deletes after confirmation, scoped to the user', async () => {
+    it('deletes after confirmation via ConfirmDialog, scoped to the user', async () => {
       const user = userEvent.setup();
-      vi.spyOn(window, 'confirm').mockReturnValue(true);
       const { onChanged } = renderList([movement({ id: 'm1', description: 'Café' })]);
 
       await user.click(screen.getByRole('button', { name: 'Acciones de Café' }));
       await user.click(await screen.findByRole('menuitem', { name: 'Eliminar' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.click(within(dialog).getByRole('button', { name: 'Eliminar' }));
 
       await waitFor(() => expect(deleteMock).toHaveBeenCalledWith('m1', 'u1'));
       expect(onChanged).toHaveBeenCalledTimes(1);
