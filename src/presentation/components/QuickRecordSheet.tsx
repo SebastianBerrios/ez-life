@@ -36,6 +36,8 @@ interface Props {
   initialKind?: QuickRecordKind;
   /** Optional prefill built from a "Por registrar" item (spec 013 FR-016). */
   prefill?: RegistrationPrefill;
+  /** True when opened from PWA Share Target (`/app?shared_receipt=1`, spec 018). */
+  sharedReceiptPending?: boolean;
   /** Called after every successful save (also "Guardar y registrar otro"), so the host can refresh its lists. */
   onSaved: (kind: QuickRecordSavedKind) => void;
 }
@@ -63,7 +65,7 @@ const GOAL_OPTIONS = [
  * goal. The body is a separate component rendered only while the sheet is open, so every piece of
  * tab/draft state resets when it closes. Everything saves to local storage (works offline).
  */
-export default function QuickRecordSheet({ open, onOpenChange, userId, initialTab, initialKind, prefill, onSaved }: Props) {
+export default function QuickRecordSheet({ open, onOpenChange, userId, initialTab, initialKind, prefill, sharedReceiptPending, onSaved }: Props) {
   const resolvedInitialTab: QuickRecordTab =
     prefill && prefill.tab !== 'loan'
       ? prefill.tab
@@ -78,6 +80,7 @@ export default function QuickRecordSheet({ open, onOpenChange, userId, initialTa
           initialTab={resolvedInitialTab}
           initialKind={initialKind}
           prefill={prefill}
+          sharedReceiptPending={sharedReceiptPending}
           onSaved={onSaved}
           onClose={() => onOpenChange(false)}
         />
@@ -91,6 +94,7 @@ function QuickRecordBody({
   initialTab,
   initialKind,
   prefill,
+  sharedReceiptPending,
   onSaved,
   onClose,
 }: {
@@ -98,6 +102,7 @@ function QuickRecordBody({
   initialTab: QuickRecordTab;
   initialKind?: QuickRecordKind;
   prefill?: RegistrationPrefill;
+  sharedReceiptPending?: boolean;
   onSaved: (kind: QuickRecordSavedKind) => void;
   onClose: () => void;
 }) {
@@ -229,6 +234,8 @@ function QuickRecordBody({
               type={tab === 'expense' ? 'EXPENSE' : 'INCOME'}
               initialValues={movementInitialValues}
               links={movementLinks}
+              sharedReceiptPending={sharedReceiptPending}
+              onSwitchType={next => setTab(next === 'INCOME' ? 'income' : 'expense')}
               autoFocusAmount
               sharedSpaces={spaces.map(({ id, name }) => ({ id, name }))}
               onContinueShared={setSharedDraft}

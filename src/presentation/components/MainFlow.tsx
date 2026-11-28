@@ -1,33 +1,44 @@
 'use client';
-import PersonalProgress from './PersonalProgress';
-import { usePersonalProgress } from '../hooks/usePersonalProgress';
-
 import React, { useCallback, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { usePersonalProgress } from '../hooks/usePersonalProgress';
 import LoginScreen from './LoginScreen';
-import OnboardingWizard, { type WizardStepNumber } from './OnboardingWizard';
+import type { WizardStepNumber } from './OnboardingWizard';
 import Layout from './Layout';
 import Dashboard from './Dashboard';
 import QuickRecordSheet, { type QuickRecordKind, type QuickRecordSavedKind, type QuickRecordTab } from './QuickRecordSheet';
 import type { RegistrationPrefill } from '../../core/use-cases/buildRegistrationPrefill';
-import FinancesScreen, { type FinancesTab } from './FinancesScreen';
+import type { FinancesTab } from './FinancesScreen';
 import MobileRouteLinks from './MobileRouteLinks';
 import { FORM_DIALOG_CONTENT_CLASS } from './dialogChrome';
-import SharedSpaceScreen from './SharedSpaceScreen';
-import SharedSpaceCreate from './SharedSpaceCreate';
-import SharedSpaceJoin from './SharedSpaceJoin';
-import SharedMovementForm from './SharedMovementForm';
-import ControlPage from './ControlPage';
 import { Membership, type SetupChecklistKey } from '../../core/domain/models/types';
-import SettingsScreen from './SettingsScreen';
-import NotificationHistory from './NotificationHistory';
 import GuidedTour from './summary/GuidedTour';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Panel } from '@/components/ui/panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import CommandPalette from './CommandPalette';
+import { Skeleton } from '@/components/ui/skeleton';
 import { isAccountFocus, isControlFocus, isMovementFocus, type FocusTarget, type NavigateOptions } from '../../core/use-cases/paletteCommand';
+
+const ScreenFallback = () => (
+  <div className="space-y-4" aria-busy="true">
+    <Skeleton className="h-36 w-full rounded-card" />
+    <Skeleton className="h-44 w-full rounded-card" />
+  </div>
+);
+
+const OnboardingWizard = dynamic(() => import('./OnboardingWizard'), { loading: ScreenFallback });
+const FinancesScreen = dynamic(() => import('./FinancesScreen'), { loading: ScreenFallback });
+const SharedSpaceScreen = dynamic(() => import('./SharedSpaceScreen'), { loading: ScreenFallback });
+const SharedSpaceCreate = dynamic(() => import('./SharedSpaceCreate'));
+const SharedSpaceJoin = dynamic(() => import('./SharedSpaceJoin'));
+const SharedMovementForm = dynamic(() => import('./SharedMovementForm'));
+const ControlPage = dynamic(() => import('./ControlPage'), { loading: ScreenFallback });
+const PersonalProgress = dynamic(() => import('./PersonalProgress'), { loading: ScreenFallback });
+const SettingsScreen = dynamic(() => import('./SettingsScreen'), { loading: ScreenFallback });
+const NotificationHistory = dynamic(() => import('./NotificationHistory'));
+const CommandPalette = dynamic(() => import('./CommandPalette'));
 import { buildSetupChecklist } from '../../core/use-cases/buildSetupChecklist';
 import { useHotkey } from '../hooks/useHotkey';
 import { useGuidedTour } from '../hooks/useGuidedTour';
@@ -82,6 +93,7 @@ export default function MainFlow() {
     tab: QuickRecordTab;
     kind?: QuickRecordKind;
     prefill?: RegistrationPrefill;
+    sharedReceiptPending?: boolean;
   }>({ open: false, tab: 'expense' });
   const [movementsRefreshKey, setMovementsRefreshKey] = useState(0);
   const [showSharedSpaceCreate, setShowSharedSpaceCreate] = useState(false);
@@ -130,6 +142,30 @@ export default function MainFlow() {
     new LocalMovementRecurrenceRepository().adoptLegacySources(profileId).catch(error => console.error(error));
     new LocalProfileRepository().ensureBalanceSince(profileId, new Date()).catch(error => console.error(error));
   }, [step, profileId]);
+
+  // Handle PWA manifest shortcut deep-links (`?action=new-expense`, `?route=finances|control`, `?shared_receipt=1`) once the app shell is up.
+  React.useEffect(() => {
+    if (step !== 'app' || typeof window === 'undefined' || !window.location.search) return;
+    const params = new URLSearchParams(window.location.search);
+    const routeParam = params.get('route');
+    const actionParam = params.get('action');
+    const sharedReceiptParam = params.get('shared_receipt');
+    if (routeParam && routeParam in routeTitles) {
+      setCurrentRoute(routeParam);
+    }
+    if (sharedReceiptParam === '1') {
+      setQuickRecord({ open: true, tab: 'expense', prefill: undefined, sharedReceiptPending: true });
+    } else if (actionParam === 'new-expense') {
+      setQuickRecord({ open: true, tab: 'expense', prefill: undefined, sharedReceiptPending: false });
+    }
+    if (routeParam || actionParam || sharedReceiptParam) {
+      params.delete('route');
+      params.delete('action');
+      params.delete('shared_receipt');
+      const nextSearch = params.toString();
+      window.history.replaceState(null, '', `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`);
+    }
+  }, [step]);
 
   React.useEffect(() => observeAccountSession(syncNow, state => {
     setProfileId(state.account?.id ?? null);
@@ -400,17 +436,18 @@ export default function MainFlow() {
       {profileId && (
         <QuickRecordSheet
           open={quickRecord.open}
-          onOpenChange={open => setQuickRecord(current => ({ ...current, open, ...(open ? {} : { prefill: undefined }) }))}
+          onOpenChange={open => setQuickRecord(current => ({ ...current, open, ...(open ? {} : { prefill: undefined, sharedReceiptPending: false }) }))}
           userId={profileId}
           initialTab={quickRecord.tab}
           initialKind={quickRecord.kind}
           prefill={quickRecord.prefill}
+          sharedReceiptPending={quickRecord.sharedReceiptPending}
           onSaved={handleQuickRecordSaved}
         />
       )}
 
-      {profileId && (
-        <Sheet open={showSharedSpaceCreate} onOpenChange={(open) => !open && setShowSharedSpaceCreate(false)}>
+      {profileId && showSharedSpaceCreate && (
+        <Sheet open onOpenChange={(open) => !open && setShowSharedSpaceCreate(false)}>
           <SheetContent>
             <SharedSpaceCreate
               onComplete={() => {
@@ -423,8 +460,8 @@ export default function MainFlow() {
         </Sheet>
       )}
 
-      {profileId && (
-        <Sheet open={showSharedSpaceJoin} onOpenChange={(open) => !open && setShowSharedSpaceJoin(false)}>
+      {profileId && showSharedSpaceJoin && (
+        <Sheet open onOpenChange={(open) => !open && setShowSharedSpaceJoin(false)}>
           <SheetContent>
             <SharedSpaceJoin
               onComplete={() => {
@@ -437,7 +474,7 @@ export default function MainFlow() {
         </Sheet>
       )}
 
-      {profileId && (
+      {profileId && paletteOpen && (
         <CommandPalette
           open={paletteOpen}
           onOpenChange={setPaletteOpen}
@@ -465,8 +502,8 @@ export default function MainFlow() {
         </Sheet>
       )}
 
-      {profileId && (
-        <Dialog open={showNotifications} onOpenChange={(open) => !open && setShowNotifications(false)}>
+      {profileId && showNotifications && (
+        <Dialog open onOpenChange={(open) => !open && setShowNotifications(false)}>
           <DialogContent showCloseButton={false} className={FORM_DIALOG_CONTENT_CLASS}>
             <NotificationHistory
               userId={profileId}
