@@ -9,7 +9,8 @@ import { parseMoney } from '../../core/use-cases/parseMoney';
 import { parseDayOfMonth } from '../../core/use-cases/parseDayOfMonth';
 import { centsToAmountInput } from '../../core/use-cases/addQuickAmount';
 import { countActiveFields, formatMoreOptionsLabel, hasAdvancedFieldError } from '../../core/use-cases/formAdvancedFields';
-import { PaymentAccount, PaymentAccountKind } from '../../core/domain/models/types';
+import { currencySymbol } from '../../core/use-cases/convertMoneyCents';
+import { CurrencyCode, PaymentAccount, PaymentAccountKind } from '../../core/domain/models/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -40,6 +41,7 @@ interface Props {
 export default function PaymentAccountForm({ userId, existing, onSaved, onCancel, title }: Props) {
   const [name, setName] = useState(existing?.name ?? '');
   const [kind, setKind] = useState<PaymentAccountKind>(existing?.kind ?? 'debit');
+  const [currency, setCurrency] = useState<CurrencyCode>(existing?.currency ?? 'PEN');
   const [openingBalance, setOpeningBalance] = useState(existing ? openingBalanceToInput(existing.opening_balance) : '');
   const [creditLimit, setCreditLimit] = useState(
     existing?.credit_limit !== undefined ? centsToAmountInput(existing.credit_limit) : '',
@@ -97,6 +99,7 @@ export default function PaymentAccountForm({ userId, existing, onSaved, onCancel
       const input = {
         name,
         kind,
+        currency,
         opening_balance: parsedOpening,
         ...creditFields,
       };
@@ -150,17 +153,28 @@ export default function PaymentAccountForm({ userId, existing, onSaved, onCancel
           </Select>
         </div>
 
+        <div className="space-y-2">
+          <Label htmlFor="account-currency">Moneda</Label>
+          <Select value={currency} onValueChange={value => setCurrency((value === 'USD' ? 'USD' : 'PEN'))}>
+            <SelectTrigger id="account-currency" className="w-full"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="PEN">PEN · Soles (S/)</SelectItem>
+              <SelectItem value="USD">USD · Dólares (US$)</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
         {creditLimitIsEssential && (
           <div className="space-y-2">
             <Label htmlFor="account-credit-limit">Línea de crédito</Label>
             <div className="relative">
-              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground" aria-hidden="true">S/</span>
+              <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground" aria-hidden="true">{currencySymbol(currency)}</span>
               <Input
                 id="account-credit-limit"
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
-                className="pl-9"
+                className={currency === 'USD' ? 'pl-11' : 'pl-9'}
                 placeholder="5000.00"
                 value={creditLimit}
                 onChange={event => setCreditLimit(event.target.value.replace(/[^0-9.,]/g, ''))}
@@ -180,13 +194,13 @@ export default function PaymentAccountForm({ userId, existing, onSaved, onCancel
             <div className="space-y-2">
               <Label htmlFor="account-opening-balance">Saldo inicial</Label>
               <div className="relative">
-                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground" aria-hidden="true">S/</span>
+                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground" aria-hidden="true">{currencySymbol(currency)}</span>
                 <Input
                   id="account-opening-balance"
                   type="text"
                   inputMode="decimal"
                   autoComplete="off"
-                  className="pl-9"
+                  className={currency === 'USD' ? 'pl-11' : 'pl-9'}
                   placeholder="0.00"
                   value={openingBalance}
                   onChange={event => setOpeningBalance(event.target.value.replace(/[^0-9.,-]/g, ''))}
@@ -199,13 +213,13 @@ export default function PaymentAccountForm({ userId, existing, onSaved, onCancel
               <div className="space-y-2">
                 <Label htmlFor="account-credit-limit">Línea de crédito</Label>
                 <div className="relative">
-                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground" aria-hidden="true">S/</span>
+                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground" aria-hidden="true">{currencySymbol(currency)}</span>
                   <Input
                     id="account-credit-limit"
                     type="text"
                     inputMode="decimal"
                     autoComplete="off"
-                    className="pl-9"
+                    className={currency === 'USD' ? 'pl-11' : 'pl-9'}
                     placeholder="5000.00"
                     value={creditLimit}
                     onChange={event => setCreditLimit(event.target.value.replace(/[^0-9.,]/g, ''))}

@@ -41,7 +41,10 @@ export function AccountChips({
             checked={account.id === value}
             onChange={() => onChange(account.id)}
           />
-          <span className="truncate">{account.name}</span>
+          <span className="truncate">
+            {account.name}
+            {account.currency === 'USD' ? ' (US$)' : ''}
+          </span>
         </label>
       ))}
     </div>

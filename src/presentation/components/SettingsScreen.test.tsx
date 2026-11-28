@@ -128,4 +128,51 @@ describe('SettingsScreen — 5 collapsible sections and top quick access (spec 0
     expect(screen.getByRole('button', { name: /Cuentas e ingresos/i })).toHaveAttribute('aria-expanded', 'true');
     expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
+
+  it('wipes local device data and calls onLogout only after ConfirmDialog confirmation (spec 015 FR-009)', async () => {
+    const user = userEvent.setup();
+    const onLogout = vi.fn();
+    await new LocalPaymentAccountRepository().save({ id: '', user_id: 'u', name: 'Yape', kind: 'debit', opening_balance: 5000 });
+    localStorage.setItem('ezlife.activeAccount.v1', JSON.stringify({ id: 'u' }));
+
+    render(<SettingsScreen userId="u" onLogout={onLogout} />);
+    await user.click(screen.getByRole('button', { name: /Perfil/i }));
+    await user.click(await screen.findByRole('button', { name: /Cerrar sesión y borrar datos locales/i }));
+
+    const dialog = await screen.findByRole('dialog');
+    await user.click(dialog.querySelector('button:not([class*="destructive"])') ?? screen.getByRole('button', { name: 'Cancelar' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(onLogout).not.toHaveBeenCalled();
+    expect(await db.payment_accounts.count()).toBe(1);
+
+    await user.click(screen.getByRole('button', { name: /Cerrar sesión y borrar datos locales/i }));
+    await screen.findByRole('dialog');
+    await user.click(screen.getByRole('button', { name: 'Borrar y salir' }));
+
+    await waitFor(() => expect(onLogout).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem('ezlife.activeAccount.v1')).toBeNull();
+    expect(await db.payment_accounts.count()).toBe(0);
+  });
+
+  it('shows inline alert instead of window.alert when push notifications are denied (spec 015 FR-008)', async () => {
+    const user = userEvent.setup();
+    const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});
+    const originalNotification = window.Notification;
+    Object.defineProperty(window, 'Notification', {
+      configurable: true,
+      value: { permission: 'default', requestPermission: vi.fn().mockResolvedValue('denied') },
+    });
+    try {
+      render(<SettingsScreen userId="u" />);
+      await user.click(screen.getByRole('button', { name: /Notificaciones/i }));
+      const pushSwitch = await screen.findByRole('switch', { name: /Notificaciones push/i });
+      await user.click(pushSwitch);
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(/Permiso de notificaciones denegado/i);
+      expect(alertSpy).not.toHaveBeenCalled();
+    } finally {
+      Object.defineProperty(window, 'Notification', { configurable: true, value: originalNotification });
+      alertSpy.mockRestore();
+    }
+  });
 });

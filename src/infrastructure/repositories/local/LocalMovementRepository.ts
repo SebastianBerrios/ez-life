@@ -5,6 +5,7 @@ import { uuidv7 } from 'uuidv7';
 import { validateMovementAmount } from '../../../core/use-cases/validateMovementAmount';
 import { validateBalanceAdjustment } from '../../../core/use-cases/validateBalanceAdjustment';
 import { validateTransfer } from '../../../core/use-cases/validateTransfer';
+import { isValidCurrencyCode, validateExchangeRateMilli } from '../../../core/use-cases/convertMoneyCents';
 import { DomainError } from '../../../core/domain/errors/DomainError';
 
 export class LocalMovementRepository implements IMovementRepository {
@@ -31,6 +32,15 @@ export class LocalMovementRepository implements IMovementRepository {
   async save(data: Omit<Movement, 'created_at' | 'updated_at'>): Promise<Movement> {
     validateMovementAmount(data.amount);
     validateBalanceAdjustment(data);
+    if (data.currency !== undefined && !isValidCurrencyCode(data.currency)) {
+      throw new DomainError('La moneda del movimiento no es válida.');
+    }
+    if (data.exchange_rate_milli !== undefined) {
+      validateExchangeRateMilli(data.exchange_rate_milli);
+    }
+    if (data.base_amount_cents !== undefined && (!Number.isSafeInteger(data.base_amount_cents) || data.base_amount_cents <= 0)) {
+      throw new DomainError('El monto equivalente en moneda base debe ser un entero positivo.');
+    }
     if (!Number.isFinite(data.date.getTime())) throw new DomainError('La fecha no es válida.');
     return db.transaction('rw', [db.movements, db.distribution_categories, db.expense_categories,
       db.expense_subcategories, db.income_sources, db.savings_goals, db.payment_accounts, db.movement_recurrences, db.sync_queue], async () => {

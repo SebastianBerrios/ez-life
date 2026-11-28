@@ -111,7 +111,8 @@ export default function PaymentAccountSettings({ userId, editAccountId, editNonc
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="min-w-0 flex-1 truncate text-body-md font-medium text-foreground">{account.name}</span>
                   <Badge>{ACCOUNT_KIND_LABELS[account.kind]}</Badge>
-                  <Money cents={balances[account.id] ?? 0} size="sm" aria-label={`Saldo de ${account.name}`} />
+                  {account.currency === 'USD' && <Badge variant="primary">USD</Badge>}
+                  <Money cents={balances[account.id] ?? 0} currency={account.currency} size="sm" aria-label={`Saldo de ${account.name}`} />
                 </div>
                 {count > 0 && (
                   <p className="text-body-sm text-muted-foreground">

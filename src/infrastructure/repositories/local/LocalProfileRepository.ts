@@ -1,6 +1,8 @@
 import { db } from '../../db/db';
 import { IProfileRepository } from '../../../core/domain/repositories/IRepositories';
 import { Profile, UUID } from '../../../core/domain/models/types';
+import { DomainError } from '../../../core/domain/errors/DomainError';
+import { isValidCurrencyCode, validateExchangeRateMilli } from '../../../core/use-cases/convertMoneyCents';
 
 function toYearMonth(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
@@ -12,6 +14,12 @@ export class LocalProfileRepository implements IProfileRepository {
   }
 
   async save(profileData: Omit<Profile, 'created_at' | 'updated_at'>): Promise<Profile> {
+    if (profileData.default_currency !== undefined && !isValidCurrencyCode(profileData.default_currency)) {
+      throw new DomainError('La moneda principal no es válida.');
+    }
+    if (profileData.usd_pen_rate_milli !== undefined) {
+      validateExchangeRateMilli(profileData.usd_pen_rate_milli);
+    }
     const now = new Date();
     const existing = await db.profiles.get(profileData.id);
 

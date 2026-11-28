@@ -9,6 +9,7 @@ import { LocalDebtRepository } from '../../infrastructure/repositories/local/Loc
 import { useLocalQuery } from './useLocalQuery';
 import type {
   CardDebtSummary,
+  CurrencyCode,
   Debt,
   DistributionCategory,
   MonthBalance,
@@ -114,6 +115,7 @@ export interface SummaryAccountItem {
   id: string;
   name: string;
   kind: 'debit' | 'cash' | 'savings';
+  currency?: CurrencyCode;
   balanceCents: number;
 }
 
@@ -179,6 +181,7 @@ export function useSummaryData(userId: string, refDateProp?: Date): SummaryData 
       movements: raw.allMovements,
       distributionCategories: raw.distCategories,
       balanceSince: raw.profile?.balance_since,
+      usdPenRateMilli: raw.profile?.usd_pen_rate_milli,
     });
 
     const isCurrentMonth =
@@ -208,6 +211,7 @@ export function useSummaryData(userId: string, refDateProp?: Date): SummaryData 
         id: a.id,
         name: a.name,
         kind: a.kind,
+        currency: a.currency,
         balanceCents: accountBalances[a.id] ?? 0,
       }));
 

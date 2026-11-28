@@ -2,29 +2,44 @@
 
 import React, { useEffect, useState } from 'react';
 import { LocalMovementRepository } from '../../infrastructure/repositories/local/LocalMovementRepository';
+import { LocalCategoryRepository } from '../../infrastructure/repositories/local/LocalCategoryRepository';
+import { LocalIncomeSourceRepository } from '../../infrastructure/repositories/local/LocalIncomeSourceRepository';
 import { LocalProfileRepository } from '../../infrastructure/repositories/local/LocalProfileRepository';
 import { Profile } from '../../core/domain/models/types';
-import jsPDF from 'jspdf';
-import autoTable from 'jspdf-autotable';
-import { buildMovementsCsv, buildMovementsPdfTable } from '../../core/use-cases/exportMovements';
+import { buildMovementsCsv, buildMovementsPdfTable, formatAmountLatam } from '../../core/use-cases/exportMovements';
+import {
+  buildExcelWorkbookData,
+  buildExecutivePdfSummaryRows,
+  buildMonthlyReportSummary,
+  type ReportPeriod,
+} from '../../core/use-cases/buildMonthlyReportSummary';
 import { calendarKey } from '../../core/use-cases/calendar';
+import {
+  DEFAULT_USD_PEN_RATE_MILLI,
+  formatExchangeRateMilli,
+  parseExchangeRateMilli,
+} from '../../core/use-cases/convertMoneyCents';
 import type { AccountFocus } from '../../core/use-cases/paletteCommand';
 import { downloadTextFile } from '../lib/downloadTextFile';
 import { loadExportLookups } from '../lib/loadExportLookups';
 import { useRevealTarget } from '../hooks/useRevealTarget';
+import { clearHideAmountsPreference } from '../hooks/useHideAmounts';
 import { ThemeToggle } from './ThemeToggle';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { Panel } from '@/components/ui/panel';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { Switch } from '@/components/ui/switch';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
-  Bell, Compass, Download, Edit2, FileText, ListChecks, Loader2, LogOut, Palette, User, Wallet,
+  Bell, Compass, Download, Edit2, FileSpreadsheet, FileText, ListChecks, Loader2, LogOut, Palette, Trash2, User, Wallet,
 } from 'lucide-react';
 import { getSupabaseBrowserClient } from '../../infrastructure/supabase/client';
 import IncomeSourceSettings from './IncomeSourceSettings';
 import PaymentAccountSettings from './PaymentAccountSettings';
 import { forgetLocalAccount } from '../../infrastructure/auth/localAccount';
+import { wipeLocalDeviceData } from '../../infrastructure/auth/wipeLocalDeviceData';
 
 export type SettingsSectionId =
   | 'profile'
@@ -67,6 +82,11 @@ export default function SettingsScreen({
   onEditAccountHandled,
 }: Props) {
   const [exporting, setExporting] = useState(false);
+  const [exportPeriod, setExportPeriod] = useState<ReportPeriod>('all');
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [notificationError, setNotificationError] = useState<string | null>(null);
+  const [wipeDialogOpen, setWipeDialogOpen] = useState(false);
+  const [wiping, setWiping] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [notificationHour, setNotificationHour] = useState<string>('');
   const [inappEnabled, setInappEnabled] = useState(true);
@@ -74,6 +94,9 @@ export default function SettingsScreen({
   const [gamificationEnabled, setGamificationEnabled] = useState(true);
   const [savingGamification, setSavingGamification] = useState(false);
   const [preferenceError, setPreferenceError] = useState<string | null>(null);
+  const [exchangeRateInput, setExchangeRateInput] = useState(() => formatExchangeRateMilli(DEFAULT_USD_PEN_RATE_MILLI));
+  const [exchangeRateStatus, setExchangeRateStatus] = useState<string | null>(null);
+  const [exchangeRateError, setExchangeRateError] = useState<string | null>(null);
   const [openSections, setOpenSections] = useState<Set<SettingsSectionId>>(() => {
     const initial = new Set<SettingsSectionId>();
     if (focus || editAccountId) initial.add('accounts');
@@ -112,6 +135,7 @@ export default function SettingsScreen({
           setInappEnabled(data.inapp_enabled !== false);
           setPushEnabled(data.push_enabled === true);
           setGamificationEnabled(data.gamification_enabled !== false);
+          setExchangeRateInput(formatExchangeRateMilli(data.usd_pen_rate_milli ?? DEFAULT_USD_PEN_RATE_MILLI));
         }
       } catch (err) {
         console.error(err);
@@ -131,6 +155,20 @@ export default function SettingsScreen({
     }
   };
 
+  const handleSaveExchangeRate = async () => {
+    setExchangeRateError(null);
+    setExchangeRateStatus(null);
+    try {
+      const rateMilli = parseExchangeRateMilli(exchangeRateInput);
+      const formatted = formatExchangeRateMilli(rateMilli);
+      await saveProfile({ usd_pen_rate_milli: rateMilli });
+      setExchangeRateInput(formatted);
+      setExchangeRateStatus(`Tipo de cambio guardado: S/ ${formatted} por US$ 1.00.`);
+    } catch (err) {
+      setExchangeRateError(err instanceof Error ? err.message : 'Ingresa un tipo de cambio válido.');
+    }
+  };
+
   const handleGamificationChange = async (enabled: boolean) => {
     const previous = gamificationEnabled;
     setGamificationEnabled(enabled);
@@ -147,16 +185,60 @@ export default function SettingsScreen({
     }
   };
 
+  const loadReportData = async () => {
+    const now = new Date();
+    const movementRepo = new LocalMovementRepository();
+    const categoryRepo = new LocalCategoryRepository();
+    const incomeRepo = new LocalIncomeSourceRepository();
+    const [moves, lookups, distributionCategories, expenseCategories, incomeSources] = await Promise.all([
+      movementRepo.getAll(userId),
+      loadExportLookups(userId),
+      categoryRepo.getDistributionCategories(userId),
+      categoryRepo.getExpenseCategories(userId),
+      incomeRepo.getAll(userId),
+    ]);
+    const expectedIncomeCents = incomeSources.reduce((sum, src) => sum + src.amount, 0);
+    const summary = buildMonthlyReportSummary({
+      movements: moves,
+      period: exportPeriod,
+      now,
+      expectedIncomeCents,
+      distributionCategories,
+      expenseCategories,
+    });
+    return { now, lookups, summary };
+  };
+
   const handleExportCSV = async () => {
     setExporting(true);
+    setExportError(null);
     try {
-      const repo = new LocalMovementRepository();
-      const moves = await repo.getAll(userId);
-      const csvContent = buildMovementsCsv(moves, await loadExportLookups(userId));
-      downloadTextFile(`ezlife_export_${calendarKey(new Date())}.csv`, csvContent);
+      const { now, lookups, summary } = await loadReportData();
+      const csvContent = buildMovementsCsv(summary.movements, lookups);
+      downloadTextFile(`ezlife_export_${calendarKey(now)}.csv`, csvContent);
     } catch (err) {
       console.error('Error exporting CSV:', err);
-      alert('Hubo un error exportando los datos.');
+      setExportError('No se pudo exportar el archivo CSV. Intenta de nuevo.');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportExcel = async () => {
+    setExporting(true);
+    setExportError(null);
+    try {
+      const [{ now, lookups, summary }, { default: writeXlsxFile }] = await Promise.all([
+        loadReportData(),
+        import('write-excel-file/browser'),
+      ]);
+      const workbook = buildExcelWorkbookData(summary, lookups);
+      await writeXlsxFile(
+        workbook.sheets.map((sheet, index) => ({ sheet, data: workbook.data[index] })),
+      ).toFile(`ezlife_report_${calendarKey(now)}.xlsx`);
+    } catch (err) {
+      console.error('Error exporting Excel:', err);
+      setExportError('No se pudo exportar el archivo Excel. Intenta de nuevo.');
     } finally {
       setExporting(false);
     }
@@ -164,28 +246,59 @@ export default function SettingsScreen({
 
   const handleExportPDF = async () => {
     setExporting(true);
+    setExportError(null);
     try {
-      const repo = new LocalMovementRepository();
-      const moves = await repo.getAll(userId);
+      const [{ now, lookups, summary }, { default: jsPDF }, { default: autoTable }] = await Promise.all([
+        loadReportData(),
+        import('jspdf'),
+        import('jspdf-autotable'),
+      ]);
 
       const doc = new jsPDF();
       doc.setFontSize(18);
-      doc.text('Reporte de Movimientos - ez-life', 14, 22);
-
-      const { head, body } = buildMovementsPdfTable(moves, await loadExportLookups(userId));
+      doc.text('Reporte financiero · ez-life', 14, 20);
+      doc.setFontSize(11);
+      doc.text(`Periodo: ${summary.periodLabel}`, 14, 28);
 
       autoTable(doc, {
-        startY: 30,
+        startY: 34,
+        head: [['Resumen', 'Monto']],
+        body: buildExecutivePdfSummaryRows(summary),
+        theme: 'grid',
+        headStyles: { fillColor: [58, 39, 69] },
+      });
+
+      const afterSummaryY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 76;
+      if (summary.buckets.length > 0) {
+        autoTable(doc, {
+          startY: afterSummaryY + 8,
+          head: [['Bloque 50/30/20', 'Presupuesto', 'Gastado', '% Usado']],
+          body: summary.buckets.map(b => [
+            `${b.name} (${b.percentage}%)`,
+            formatAmountLatam(b.budgetCents),
+            formatAmountLatam(b.spentCents),
+            `${b.usedPercent}%`,
+          ]),
+          theme: 'striped',
+          headStyles: { fillColor: [30, 107, 68] },
+        });
+      }
+
+      const afterBucketsY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? afterSummaryY + 12;
+      const { head, body } = buildMovementsPdfTable(summary.movements, lookups);
+
+      autoTable(doc, {
+        startY: afterBucketsY + 8,
         head,
         body,
         theme: 'striped',
-        headStyles: { fillColor: [4, 120, 87] },
+        headStyles: { fillColor: [58, 39, 69] },
       });
 
-      doc.save(`ezlife_report_${calendarKey(new Date())}.pdf`);
+      doc.save(`ezlife_report_${calendarKey(now)}.pdf`);
     } catch (err) {
       console.error('Error exporting PDF:', err);
-      alert('Hubo un error exportando los datos.');
+      setExportError('No se pudo exportar el reporte PDF. Intenta de nuevo.');
     } finally {
       setExporting(false);
     }
@@ -208,16 +321,17 @@ export default function SettingsScreen({
   };
 
   const handleTogglePush = async (checked: boolean) => {
+    setNotificationError(null);
     if (checked) {
       if (!('Notification' in window)) {
-        alert('Tu navegador no soporta notificaciones.');
+        setNotificationError('Tu navegador no soporta notificaciones push.');
         setPushEnabled(false);
         return;
       }
       if (Notification.permission !== 'granted') {
         const permission = await Notification.requestPermission();
         if (permission !== 'granted') {
-          alert('Permiso de notificaciones denegado.');
+          setNotificationError('Permiso de notificaciones denegado. Puedes habilitarlo desde los ajustes de tu navegador.');
           setPushEnabled(false);
           return;
         }
@@ -232,6 +346,19 @@ export default function SettingsScreen({
     forgetLocalAccount();
     onLogout?.();
     await supabase.auth.signOut({ scope: 'local' });
+  };
+
+  const handleWipeAndLogout = async () => {
+    setWiping(true);
+    try {
+      const supabase = getSupabaseBrowserClient();
+      await wipeLocalDeviceData();
+      clearHideAmountsPreference();
+      onLogout?.();
+      await supabase.auth.signOut({ scope: 'local' });
+    } finally {
+      setWiping(false);
+    }
   };
 
   const switchRow = (
@@ -303,12 +430,23 @@ export default function SettingsScreen({
               </div>
             )}
             <p className="text-body-sm text-muted-foreground">
-              Al cerrar sesión, tus datos locales se conservan en este dispositivo.
+              Al cerrar sesión, tus datos locales se conservan en este dispositivo. Si usas un equipo compartido, puedes borrar los datos locales al salir.
             </p>
-            <Button variant="destructive" onClick={handleLogout} className="w-full">
-              <LogOut className="size-4" aria-hidden="true" />
-              Cerrar sesión
-            </Button>
+            <div className="flex flex-col gap-2">
+              <Button variant="outline" onClick={handleLogout} className="w-full">
+                <LogOut className="size-4" aria-hidden="true" />
+                Cerrar sesión
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() => setWipeDialogOpen(true)}
+                disabled={wiping}
+                className="w-full"
+              >
+                <Trash2 className="size-4" aria-hidden="true" />
+                Cerrar sesión y borrar datos locales
+              </Button>
+            </div>
           </div>
         </CollapsibleSection>
 
@@ -352,6 +490,38 @@ export default function SettingsScreen({
                   Gestionar categorías de gasto
                 </Button>
               </div>
+            </div>
+
+            <div className="space-y-2 rounded-2xl bg-surface-2/60 p-4">
+              <h3 className="font-fredoka text-headline-sm text-foreground">Tipo de cambio de referencia (USD → PEN)</h3>
+              <p className="text-body-sm text-muted-foreground">
+                Se usa offline como sugerencia para cuentas en dólares. Cada movimiento guarda su propio tipo de cambio congelado.
+              </p>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <div className="relative flex-1">
+                  <label htmlFor="usd-pen-rate" className="sr-only">Tipo de cambio de soles por dólar</label>
+                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground" aria-hidden="true">S/</span>
+                  <Input
+                    id="usd-pen-rate"
+                    type="text"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    className="bg-card pl-9"
+                    placeholder="3.750"
+                    value={exchangeRateInput}
+                    onChange={e => {
+                      setExchangeRateInput(e.target.value.replace(/[^0-9.,]/g, ''));
+                      setExchangeRateStatus(null);
+                      setExchangeRateError(null);
+                    }}
+                  />
+                </div>
+                <Button type="button" variant="outline" onClick={() => void handleSaveExchangeRate()}>
+                  Guardar tipo de cambio
+                </Button>
+              </div>
+              {exchangeRateStatus && <p role="status" className="text-body-sm text-success">{exchangeRateStatus}</p>}
+              {exchangeRateError && <p role="alert" className="text-body-sm text-destructive">{exchangeRateError}</p>}
             </div>
           </div>
         </CollapsibleSection>
@@ -401,6 +571,7 @@ export default function SettingsScreen({
               pushEnabled,
               next => void handleTogglePush(next),
             )}
+            {notificationError && <p role="alert" className="text-body-sm text-destructive">{notificationError}</p>}
           </div>
         </CollapsibleSection>
 
@@ -436,27 +607,57 @@ export default function SettingsScreen({
           testId="settings-section-data"
           icon={<Download className="size-4" />}
           title="Datos y exportación"
-          subtitle="Descarga tu historial en CSV o PDF"
+          subtitle="Descarga tu reporte en CSV, Excel (.xlsx) o PDF"
           open={openSections.has('data')}
           onOpenChange={(open) => toggleSection('data', open)}
         >
           <div className="space-y-3 pt-2">
             <p className="text-body-sm text-muted-foreground">
-              Descarga todo tu historial de movimientos en CSV (Excel) o PDF.
+              Elige el periodo y descarga tus movimientos y resumen 50/30/20 en CSV, Excel multi-hoja o PDF ejecutivo.
             </p>
-            <div className="flex gap-3">
+            <div className="space-y-1.5">
+              <label htmlFor="exportPeriod" className="text-body-sm font-medium text-foreground">
+                Periodo del reporte
+              </label>
+              <Select value={exportPeriod} onValueChange={(val) => setExportPeriod((val as ReportPeriod) || 'all')}>
+                <SelectTrigger id="exportPeriod" className="w-full">
+                  <SelectValue placeholder="Todo el historial" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todo el historial</SelectItem>
+                  <SelectItem value="current_month">Mes actual</SelectItem>
+                  <SelectItem value="previous_month">Mes anterior</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-wrap gap-2">
               <Button variant="default" onClick={handleExportCSV} disabled={exporting} className="flex-1">
                 {exporting ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
                 CSV
+              </Button>
+              <Button variant="outline" onClick={handleExportExcel} disabled={exporting} className="flex-1">
+                {exporting ? <Loader2 className="size-4 animate-spin" /> : <FileSpreadsheet className="size-4" />}
+                Excel
               </Button>
               <Button variant="outline" onClick={handleExportPDF} disabled={exporting} className="flex-1">
                 {exporting ? <Loader2 className="size-4 animate-spin" /> : <FileText className="size-4" />}
                 PDF
               </Button>
             </div>
+            {exportError && <p role="alert" className="text-body-sm text-destructive">{exportError}</p>}
           </div>
         </CollapsibleSection>
       </div>
+
+      <ConfirmDialog
+        open={wipeDialogOpen}
+        onOpenChange={setWipeDialogOpen}
+        title="Borrar datos locales y salir"
+        description="Se eliminarán los datos guardados en este dispositivo. Tus datos sincronizados en la nube permanecerán seguros en tu cuenta."
+        confirmLabel="Borrar y salir"
+        busy={wiping}
+        onConfirm={handleWipeAndLogout}
+      />
     </div>
   );
 }

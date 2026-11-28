@@ -1,5 +1,6 @@
 import { DomainError } from '../domain/errors/DomainError';
-import type { PaymentAccountKind } from '../domain/models/types';
+import type { CurrencyCode, PaymentAccountKind } from '../domain/models/types';
+import { isValidCurrencyCode } from './convertMoneyCents';
 
 const KINDS: readonly PaymentAccountKind[] = ['debit', 'credit', 'cash', 'savings'];
 
@@ -7,6 +8,7 @@ export interface PaymentAccountInput {
   name: string;
   kind: PaymentAccountKind;
   opening_balance: number; // integer cents, may be negative (e.g. credit card debt)
+  currency?: CurrencyCode;
   credit_limit?: number;
   closing_day?: number;
   payment_day?: number;
@@ -23,6 +25,9 @@ function validateDay(day: number | undefined): void {
 export function validatePaymentAccount(input: PaymentAccountInput): void {
   if (!input.name || !input.name.trim()) throw new DomainError('El nombre de la cuenta es obligatorio.');
   if (!KINDS.includes(input.kind)) throw new DomainError('El tipo de cuenta no es válido.');
+  if (input.currency !== undefined && !isValidCurrencyCode(input.currency)) {
+    throw new DomainError('La moneda de la cuenta no es válida.');
+  }
   if (!Number.isSafeInteger(input.opening_balance)) throw new DomainError('El saldo inicial debe ser un entero de céntimos.');
 
   if (input.opening_date !== undefined) {

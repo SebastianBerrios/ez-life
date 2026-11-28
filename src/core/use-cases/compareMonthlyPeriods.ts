@@ -1,4 +1,5 @@
 import { Movement } from '../domain/models/types';
+import { effectiveBaseAmountCents } from './convertMoneyCents';
 
 export interface PeriodTotals {
   income: number; // cents
@@ -13,8 +14,8 @@ export interface PeriodComparison {
 }
 
 function totalsFor(movements: Movement[]): PeriodTotals {
-  const income = movements.filter(m => m.type === 'INCOME').reduce((acc, m) => acc + m.amount, 0);
-  const expense = movements.filter(m => m.type === 'EXPENSE').reduce((acc, m) => acc + m.amount, 0);
+  const income = movements.filter(m => m.type === 'INCOME').reduce((acc, m) => acc + effectiveBaseAmountCents(m), 0);
+  const expense = movements.filter(m => m.type === 'EXPENSE').reduce((acc, m) => acc + effectiveBaseAmountCents(m), 0);
   return { income, expense, balance: income - expense };
 }
 

@@ -3,6 +3,7 @@
 import React from 'react';
 import { Panel } from '@/components/ui/panel';
 import { Button } from '@/components/ui/button';
+import type { CurrencyCode } from '../../../core/domain/models/types';
 import { formatMoney } from '../../../core/use-cases/formatMoney';
 import type { SummaryAccountItem, SummaryDebts } from '../../hooks/useSummaryData';
 import { SUMMARY_MASKED_AMOUNT } from './HideAmountsToggle';
@@ -25,7 +26,8 @@ interface Props {
  * Stacked on mobile, side-by-side on desktop (`md:grid-cols-2`). Pure presentation.
  */
 export default function AccountsAndDebts({ accounts, debts, hidden = false, onAddCreditLimit }: Props) {
-  const money = (cents: number) => (hidden ? SUMMARY_MASKED_AMOUNT : formatMoney(cents));
+  const money = (cents: number, currency?: CurrencyCode) =>
+    hidden ? SUMMARY_MASKED_AMOUNT : formatMoney(cents, { currency });
   const hasDebts = debts.cards.length > 0 || debts.loans.length > 0 || debts.informalDebts.length > 0;
 
   return (
@@ -51,7 +53,7 @@ export default function AccountsAndDebts({ accounts, debts, hidden = false, onAd
                   <p className="text-xs text-muted-foreground">{ACCOUNT_KIND_LABELS[account.kind]}</p>
                 </div>
                 <span className="shrink-0 font-fredoka text-base font-semibold text-foreground">
-                  {money(account.balanceCents)}
+                  {money(account.balanceCents, account.currency)}
                 </span>
               </li>
             ))}
@@ -78,11 +80,11 @@ export default function AccountsAndDebts({ accounts, debts, hidden = false, onAd
                   <p className="truncate text-sm font-medium text-foreground">{card.name}</p>
                   {card.creditLimit !== undefined ? (
                     <p className="text-sm text-muted-foreground">
-                      {`Usaste ${money(card.owed)} de ${money(card.creditLimit)}${paySuffix}`}
+                      {`Usaste ${money(card.owed, card.currency)} de ${money(card.creditLimit, card.currency)}${paySuffix}`}
                     </p>
                   ) : (
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-sm text-muted-foreground">{`Debes ${money(card.owed)}${paySuffix}`}</p>
+                      <p className="text-sm text-muted-foreground">{`Debes ${money(card.owed, card.currency)}${paySuffix}`}</p>
                       {onAddCreditLimit && (
                         <Button
                           type="button"

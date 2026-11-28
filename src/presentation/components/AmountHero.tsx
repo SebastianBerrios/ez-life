@@ -1,7 +1,9 @@
 'use client';
 
 import React, { useId } from 'react';
+import type { CurrencyCode } from '../../core/domain/models/types';
 import { addQuickAmount, normalizeAmountInput } from '../../core/use-cases/addQuickAmount';
+import { currencySymbol } from '../../core/use-cases/convertMoneyCents';
 import { cn } from '@/lib/utils';
 
 /** Quick-amount chips of the quick-record sheet, in integer cents. */
@@ -10,6 +12,8 @@ export const QUICK_AMOUNTS_CENTS = [1000, 2000, 5000, 10000] as const;
 interface Props {
   value: string;
   onChange: (value: string) => void;
+  /** Currency shown in the symbol prefix and quick chips (defaults to 'PEN'). */
+  currency?: CurrencyCode;
   /** Right of the "Monto a registrar" eyebrow (type badge). */
   badge?: React.ReactNode;
   error?: string | null;
@@ -19,12 +23,13 @@ interface Props {
 }
 
 /**
- * Hero amount card shared by the movement and transfer forms: huge amount input, +S/ chips and a
+ * Hero amount card shared by the movement and transfer forms: huge amount input, quick chips and a
  * "Limpiar monto" link. All the arithmetic lives in `addQuickAmount` (integer cents).
  */
-export default function AmountHero({ value, onChange, badge, error, inputRef, autoFocus, className }: Props) {
+export default function AmountHero({ value, onChange, currency = 'PEN', badge, error, inputRef, autoFocus, className }: Props) {
   const errorId = useId();
   const widthCh = Math.max(value.length, 4);
+  const symbol = currencySymbol(currency);
 
   return (
     <div className={cn('rounded-lg border border-border bg-card p-4 text-center', className)}>
@@ -34,7 +39,7 @@ export default function AmountHero({ value, onChange, badge, error, inputRef, au
       </div>
 
       <div className="flex items-baseline justify-center gap-1.5">
-        <span className="text-headline-lg-mobile font-medium text-muted-foreground" aria-hidden="true">S/</span>
+        <span className="text-headline-lg-mobile font-medium text-muted-foreground" aria-hidden="true">{symbol}</span>
         <input
           ref={inputRef}
           id="amount"
@@ -59,7 +64,7 @@ export default function AmountHero({ value, onChange, badge, error, inputRef, au
 
       <div className="mt-3 grid grid-cols-4 gap-2">
         {QUICK_AMOUNTS_CENTS.map(cents => {
-          const label = `S/ ${Math.floor(cents / 100)}`;
+          const label = `${symbol} ${Math.floor(cents / 100)}`;
           return (
             <button
               key={cents}

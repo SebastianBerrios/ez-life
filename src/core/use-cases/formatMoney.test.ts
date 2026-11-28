@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatMoney, formatMoneyParts } from './formatMoney';
+import { formatMoney, formatMoneyParts, maskMoneyText } from './formatMoney';
 
 describe('formatMoney', () => {
   it.each([
@@ -70,5 +70,12 @@ describe('formatMoneyParts', () => {
 
   it('reports zero as non-negative', () => {
     expect(formatMoneyParts(-0.2).negative).toBe(false);
+  });
+
+  it('formats USD amounts with US$ symbol and masks both S/ and US$ in discreet mode (spec 019)', () => {
+    expect(formatMoney(10000, { currency: 'USD' })).toBe('US$ 100.00');
+    expect(formatMoney(-2550, { currency: 'USD' })).toBe('-US$ 25.50');
+    expect(formatMoneyParts(10000, 'USD').symbol).toBe('US$');
+    expect(maskMoneyText('Gastaste S/ 40.00 y US$ 25.50 este mes.')).toBe('Gastaste •••• y •••• este mes.');
   });
 });

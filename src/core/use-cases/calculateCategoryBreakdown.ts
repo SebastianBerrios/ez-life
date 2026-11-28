@@ -1,4 +1,5 @@
 import { DistributionCategory, ExpenseCategory, ExpenseSubcategory, Movement, UUID } from '../domain/models/types';
+import { effectiveBaseAmountCents } from './convertMoneyCents';
 
 export interface SubcategoryBreakdown {
   id: UUID;
@@ -33,7 +34,7 @@ export function calculateSpentByBucket(
 ): Record<UUID, number> {
   const totals: Record<UUID, number> = Object.fromEntries(distributionCategories.map(bucket => [bucket.id, 0]));
   for (const movement of movements) {
-    if (movement.type === 'EXPENSE' && !movement.is_adjustment && !movement.deleted_at && movement.distribution_category_id && Object.hasOwn(totals, movement.distribution_category_id)) totals[movement.distribution_category_id] += movement.amount;
+    if (movement.type === 'EXPENSE' && !movement.is_adjustment && !movement.deleted_at && movement.distribution_category_id && Object.hasOwn(totals, movement.distribution_category_id)) totals[movement.distribution_category_id] += effectiveBaseAmountCents(movement);
   }
   return totals;
 }
@@ -49,8 +50,9 @@ export function calculateCategoryBreakdown(
   const subcategoriesSpent = new Map<UUID, number>();
   for (const movement of movements) {
     if (movement.type !== 'EXPENSE' || movement.is_adjustment || movement.deleted_at) continue;
+    const baseAmount = effectiveBaseAmountCents(movement);
     for (const [id, totals] of [[movement.distribution_category_id, buckets], [movement.expense_category_id, categoriesSpent], [movement.expense_subcategory_id, subcategoriesSpent]] as const) {
-      if (id) totals.set(id, (totals.get(id) ?? 0) + movement.amount);
+      if (id) totals.set(id, (totals.get(id) ?? 0) + baseAmount);
     }
   }
   const categoriesByBucket = new Map<UUID, CategoryBreakdown[]>();

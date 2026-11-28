@@ -1,5 +1,6 @@
-import { Movement } from '../domain/models/types';
+import { CurrencyCode, Movement } from '../domain/models/types';
 import { timeKey } from './calendar';
+import { currencySymbol } from './convertMoneyCents';
 
 const CSV_COLUMN_SEPARATOR = ';';
 const CSV_HEADERS = ['Fecha', 'Hora', 'Tipo', 'Cuenta', 'Categoria', 'Monto', 'Descripcion'];
@@ -51,11 +52,11 @@ export function formatDateLatam(date: Date | string): string {
 }
 
 /**
- * Amount in integer cents formatted as `S/ 1500,50` — comma decimal
+ * Amount in integer cents formatted as `S/ 1500,50` (or `US$ 100,00` for USD) — comma decimal
  * separator per RF-17, used identically in both CSV and PDF exports.
  */
-export function formatAmountLatam(amountInCents: number): string {
-  return `S/ ${(amountInCents / 100).toFixed(2).replace('.', ',')}`;
+export function formatAmountLatam(amountInCents: number, currency: CurrencyCode = 'PEN'): string {
+  return `${currencySymbol(currency)} ${(amountInCents / 100).toFixed(2).replace('.', ',')}`;
 }
 
 /**
@@ -87,7 +88,7 @@ export function buildMovementsCsv(movements: Movement[], lookups: ExportLookups 
       movementTypeLabel(m.type),
       accountLabel(m, lookups),
       categoryLabel(m, lookups),
-      formatAmountLatam(m.amount),
+      formatAmountLatam(m.amount, m.currency),
       m.description ?? '',
     ])
   );
@@ -108,7 +109,7 @@ export function buildMovementsPdfTable(movements: Movement[], lookups: ExportLoo
     movementTypeLabel(m.type),
     accountLabel(m, lookups) || '-',
     categoryLabel(m, lookups) || '-',
-    formatAmountLatam(m.amount),
+    formatAmountLatam(m.amount, m.currency),
     m.description || '-',
   ]);
 

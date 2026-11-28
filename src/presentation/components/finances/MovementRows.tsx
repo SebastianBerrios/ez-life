@@ -7,6 +7,7 @@ import { Money } from '@/components/ui/money';
 import { cn } from '@/lib/utils';
 import type { Movement } from '../../../core/domain/models/types';
 import { describeMovement, type MovementDescription, type MovementLookups } from '../../../core/use-cases/describeMovement';
+import { formatMoney } from '../../../core/use-cases/formatMoney';
 import { timeKey } from '../../../core/use-cases/calendar';
 import { categoryIcon } from '../quickRecordUi';
 import MovementRowMenu from './MovementRowMenu';
@@ -17,10 +18,10 @@ export interface RowActions {
 }
 
 /** Signed amount: income green with "+", expense rose with "−", transfers neutral and unsigned. */
-export function MovementAmount({ movement, kind }: { movement: Movement; kind: MovementDescription['kind'] }) {
-  if (kind === 'transfer') return <Money cents={movement.amount} sign="never" size="sm" className="font-semibold text-muted-foreground" />;
-  if (kind === 'income') return <Money cents={movement.amount} sign="always" tone="income" size="sm" className="font-semibold" />;
-  return <Money cents={-movement.amount} sign="auto" tone="expense" size="sm" className="font-semibold" />;
+export function MovementAmount({ movement, kind, hidden = false }: { movement: Movement; kind: MovementDescription['kind']; hidden?: boolean }) {
+  if (kind === 'transfer') return <Money cents={movement.amount} currency={movement.currency} hidden={hidden} sign="never" size="sm" className="font-semibold text-muted-foreground" />;
+  if (kind === 'income') return <Money cents={movement.amount} currency={movement.currency} hidden={hidden} sign="always" tone="income" size="sm" className="font-semibold" />;
+  return <Money cents={-movement.amount} currency={movement.currency} hidden={hidden} sign="auto" tone="expense" size="sm" className="font-semibold" />;
 }
 
 function IconTile({ description }: { description: MovementDescription }) {
@@ -62,10 +63,11 @@ function subLine(description: MovementDescription): string {
 interface CardProps extends RowActions {
   movement: Movement;
   lookups: MovementLookups;
+  hidden?: boolean;
 }
 
 /** Warm rounded movement card used across all viewports (no rigid table). */
-export function MovementCard({ movement, lookups, onEdit, onDelete }: CardProps) {
+export function MovementCard({ movement, lookups, hidden = false, onEdit, onDelete }: CardProps) {
   const description = describeMovement(movement, lookups);
   return (
     <li
@@ -97,7 +99,12 @@ export function MovementCard({ movement, lookups, onEdit, onDelete }: CardProps)
         </p>
       </div>
       <div className="shrink-0 text-right">
-        <MovementAmount movement={movement} kind={description.kind} />
+        <MovementAmount movement={movement} kind={description.kind} hidden={hidden} />
+        {!hidden && movement.currency === 'USD' && movement.base_amount_cents !== undefined && (
+          <p className="text-xs text-muted-foreground tabular-nums">
+            {`≈ ${formatMoney(movement.base_amount_cents)}`}
+          </p>
+        )}
         {description.kind === 'transfer' && (
           <p className="max-w-28 truncate text-xs text-muted-foreground">
             {`A: ${description.toAccountName ?? '—'}`}

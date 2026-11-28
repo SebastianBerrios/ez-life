@@ -1,20 +1,22 @@
 import type { Movement, PaymentAccount } from '../domain/models/types';
-import { calculateAccountBalances, calculateTotalBalance, calculateUnassignedBalance } from './calculateAccountBalances';
+import { calculateAccountBalances, calculateUnassignedBalance } from './calculateAccountBalances';
+import { convertToBasePenCents, DEFAULT_USD_PEN_RATE_MILLI } from './convertMoneyCents';
 
 /**
- * "Capital disponible": the sum of every payment account's balance plus the net of movements that
- * are not attributed to any account (legacy rows created before spec 011). Transfers between own
- * accounts net to zero. Composes the spec 011 helpers instead of duplicating their math.
- *
- * `movements` must be the user's FULL history: balances are opening balance + every movement ever.
- * (`calculateTotalBalance` in `calculateAccountBalances.ts` takes precomputed balances and ignores
- * unassigned movements, hence this separate entry point.)
+ * "Capital disponible" consolidated in base PEN cents: the sum of every payment account's
+ * balance (converted to PEN when denominated in USD) plus the net of movements not attributed
+ * to any account. Transfers between own accounts in the same currency net to zero.
  */
 export function calculateAvailableCapital(
   accounts: PaymentAccount[],
   movements: Movement[],
-  options: { includeArchived?: boolean } = {},
+  options: { includeArchived?: boolean; usdPenRateMilli?: number } = {},
 ): number {
+  const includeArchived = options.includeArchived ?? true;
+  const rateMilli = options.usdPenRateMilli ?? DEFAULT_USD_PEN_RATE_MILLI;
   const balances = calculateAccountBalances(accounts, movements);
-  return calculateTotalBalance(accounts, balances, options) + calculateUnassignedBalance(movements);
+  const accountsTotalPen = accounts
+    .filter(a => !a.deleted_at && (includeArchived || !a.archived))
+    .reduce((sum, a) => sum + convertToBasePenCents(balances[a.id] ?? 0, a.currency, rateMilli), 0);
+  return accountsTotalPen + calculateUnassignedBalance(movements);
 }

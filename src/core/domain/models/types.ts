@@ -1,5 +1,8 @@
 export type UUID = string;
 
+/** Supported monetary currencies (Constitution v3.0.0 Principio VIII). Absence always means 'PEN'. */
+export type CurrencyCode = 'PEN' | 'USD';
+
 export interface BaseEntity {
   created_at: Date;
   updated_at: Date;
@@ -29,6 +32,10 @@ export interface Profile extends BaseEntity {
   notification_hour?: number; // 0-23, local hour for the daily reminder (RF-16)
   push_enabled?: boolean; // browser Notification API opt-in
   inapp_enabled?: boolean; // in-app notification history opt-in
+  /** Base display currency (defaults to 'PEN'; spec 019). */
+  default_currency?: CurrencyCode;
+  /** User's offline USD -> PEN reference exchange rate in integer thousandths (e.g. 3750 = 3.750; spec 019). */
+  usd_pen_rate_milli?: number;
 }
 
 export interface IncomeSource extends BaseEntity {
@@ -36,6 +43,7 @@ export interface IncomeSource extends BaseEntity {
   user_id: UUID;
   name: string;
   amount: number; // in cents
+  currency?: CurrencyCode;
   /** Día del mes en que pagan (1–31). */
   pay_day?: number;
   /** Mes en el que ya se recibió el sueldo ('YYYY-MM'). */
@@ -56,6 +64,8 @@ export interface ExpenseCategory extends BaseEntity {
   user_id: UUID;
   distribution_category_id: UUID; // every expense category belongs to exactly one distribution bucket (RF-08)
   name: string;
+  /** Optional monthly spending cap in integer cents (> 0; spec 017). */
+  monthly_limit?: number;
 }
 
 export interface ExpenseSubcategory extends BaseEntity {
@@ -69,6 +79,7 @@ export interface SavingsGoal extends BaseEntity {
   user_id: UUID;
   name: string;
   target_amount: number; // in cents
+  currency?: CurrencyCode;
   deadline?: Date;
 }
 
@@ -81,6 +92,8 @@ export interface PaymentAccount extends BaseEntity {
   name: string;
   kind: PaymentAccountKind;
   opening_balance: number; // in cents
+  /** Account native currency (defaults to 'PEN'; spec 019). */
+  currency?: CurrencyCode;
   archived?: boolean; // accounts with movements are archived, never deleted
   sort_order?: number;
   /** Línea de crédito en céntimos (> 0; solo `kind = 'credit'`). */
@@ -101,7 +114,13 @@ export interface Movement extends BaseEntity {
   id: UUID;
   user_id: UUID;
   type: MovementType; // TRANSFER (spec 011) is neither income nor expense
-  amount: number; // in cents
+  amount: number; // in cents (native currency)
+  /** Currency of `amount` (defaults to 'PEN'; spec 019). */
+  currency?: CurrencyCode;
+  /** Frozen USD -> PEN rate in integer thousandths at record time (only for foreign-currency movements; spec 019). */
+  exchange_rate_milli?: number;
+  /** Frozen equivalent amount in base PEN cents at record time (only for foreign-currency movements; spec 019). */
+  base_amount_cents?: number;
   date: Date;
   description?: string;
   distribution_category_id?: UUID;
@@ -124,7 +143,7 @@ export interface MovementRecurrence extends Movement {
   activated_month: string;
 }
 
-export type NotificationType = 'achievement_unlocked' | 'budget_over_80' | 'goal_completed' | 'daily_reminder' | 'loan_due_soon' | 'shared_movement_added' | 'habit_reminder' | 'streak_at_risk' | 'task_due' | 'register_due';
+export type NotificationType = 'achievement_unlocked' | 'budget_over_80' | 'category_limit_80' | 'category_limit_100' | 'goal_completed' | 'daily_reminder' | 'loan_due_soon' | 'shared_movement_added' | 'habit_reminder' | 'streak_at_risk' | 'task_due' | 'register_due';
 
 export interface Notification extends BaseEntity {
   id: UUID;
@@ -274,6 +293,7 @@ export interface Debt extends BaseEntity {
   shared_movement_id?: UUID; // set once origin === 'shared_expense' (family-space feature, not yet implemented)
   amount: number; // in cents
   settled_amount: number; // in cents; accumulates partial repayments, never exceeds `amount`
+  currency?: CurrencyCode;
   due_date?: Date;
   interest_rate?: number; // informational only (spec.md Assumptions) — never recalculated
 }
@@ -295,6 +315,7 @@ export interface InstallmentLoan extends BaseEntity {
   installment_count: number; // originally pactado, never changes on its own
   remaining_installments: number; // 0 <= remaining_installments <= installment_count
   installment_amount: number; // in cents, current — can change via a principal payment (FR-016/FR-017)
+  currency?: CurrencyCode;
   interest_rate?: number; // optional, purely informational, never used to calculate anything (FR-013)
   status: InstallmentLoanStatus; // derived: 'settled' once remaining_installments = 0 (FR-025), never reverts
   distribution_category_id?: UUID; // spec 003 FR-010/FR-011 — bucket used by the Movement this loan's payments generate
@@ -344,6 +365,7 @@ export interface PendingRegistration {
 export interface CardDebtSummary {
   accountId: string;
   name: string;
+  currency?: CurrencyCode;
   owed: number; // total adeudado hoy (>= 0)
   previousDebt: number; // parte que es deuda previa
   creditLimit?: number; // undefined -> "Debes S/ X"

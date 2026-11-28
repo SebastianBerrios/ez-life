@@ -21,6 +21,7 @@ import { calculateBudgets } from '../../core/use-cases/calculateBudgets';
 import { calculateSpentByBucket } from '../../core/use-cases/calculateCategoryBreakdown';
 import { calculateSavingsGoalProgress } from '../../core/use-cases/calculateSavingsGoalProgress';
 import { calculateMonthBalance } from '../../core/use-cases/calculateMonthBalance';
+import { effectiveBaseAmountCents } from '../../core/use-cases/convertMoneyCents';
 import { selectCardOwed } from '../../core/use-cases/selectCardOwed';
 import { buildPendingRegistrations } from '../../core/use-cases/buildPendingRegistrations';
 import { evaluateNotifications } from '../../core/use-cases/evaluateNotifications';
@@ -67,11 +68,12 @@ export function useNotificationEvaluator(userId: string | null) {
         const profile = await profileRepo.get(userId);
         const [start, end] = calculateMonthlyCycle(now);
 
-        const [cycleMovements, allMovements, distributionCategories, savingsGoals, existingNotifications, debts, regInputs] =
+        const [cycleMovements, allMovements, distributionCategories, expenseCategories, savingsGoals, existingNotifications, debts, regInputs] =
           await Promise.all([
             movementRepo.getAllByCycle(userId, start, end),
             movementRepo.getAll(userId), // savings goal progress & month balance are lifetime, not cycle-scoped
             categoryRepo.getDistributionCategories(userId),
+            categoryRepo.getExpenseCategories(userId),
             goalRepo.getAll(userId),
             notificationRepo.getAllByUser(userId),
             debtRepo.getAll(userId),
@@ -97,6 +99,11 @@ export function useNotificationEvaluator(userId: string | null) {
 
         const budgetedCategories = calculateBudgets(totalIncome, distributionCategories);
         const spentByBucketId = calculateSpentByBucket(cycleMovements, distributionCategories);
+        const spentByCategoryId: Record<string, number> = {};
+        for (const m of cycleMovements) {
+          if (m.deleted_at || m.type !== 'EXPENSE' || m.is_adjustment || !m.expense_category_id) continue;
+          spentByCategoryId[m.expense_category_id] = (spentByCategoryId[m.expense_category_id] ?? 0) + effectiveBaseAmountCents(m, profile?.usd_pen_rate_milli);
+        }
 
         const savingsGoalsWithProgress = savingsGoals.map(goal => ({
           goal,
@@ -109,6 +116,7 @@ export function useNotificationEvaluator(userId: string | null) {
           movements: allMovements,
           distributionCategories,
           balanceSince: profile?.balance_since,
+          usdPenRateMilli: profile?.usd_pen_rate_milli,
         });
         const pendingRegistrations = buildPendingRegistrations({
           today: now,
@@ -134,6 +142,8 @@ export function useNotificationEvaluator(userId: string | null) {
           goals,
           tasks,
           pendingRegistrations,
+          expenseCategories,
+          spentByCategoryId,
           notificationHour: profile?.notification_hour,
           existingNotifications,
         });

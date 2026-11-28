@@ -379,6 +379,10 @@ export class EzLifeDB extends Dexie {
     // spec 013: reminder_skips table for "Omitir este mes"; optional fields on
     // payment_accounts, income_sources, installment_loans and profiles need no index.
     this.version(19).stores({ reminder_skips: 'id, user_id, month' });
+    // spec 017: ExpenseCategory.monthly_limit is an optional non-indexed field.
+    this.version(20).stores({});
+    // spec 019: optional multicurrency fields on profiles, payment_accounts, movements, etc.
+    this.version(21).stores({});
     this.setupSyncQueueTransactionScope();
     this.setupHooks();
   }

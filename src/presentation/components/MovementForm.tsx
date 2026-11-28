@@ -6,7 +6,23 @@ import { LocalCategoryRepository } from '../../infrastructure/repositories/local
 import { LocalSavingsGoalRepository } from '../../infrastructure/repositories/local/LocalSavingsGoalRepository';
 import { LocalIncomeSourceRepository } from '../../infrastructure/repositories/local/LocalIncomeSourceRepository';
 import { LocalPaymentAccountRepository } from '../../infrastructure/repositories/local/LocalPaymentAccountRepository';
+import { LocalProfileRepository } from '../../infrastructure/repositories/local/LocalProfileRepository';
 import { parseMoney } from '../../core/use-cases/parseMoney';
+import {
+  convertUsdCentsToPenCents,
+  DEFAULT_USD_PEN_RATE_MILLI,
+  effectiveBaseAmountCents,
+  formatExchangeRateMilli,
+  normalizeCurrency,
+  parseExchangeRateMilli,
+} from '../../core/use-cases/convertMoneyCents';
+import { formatMoney } from '../../core/use-cases/formatMoney';
+import { parseNaturalMovement } from '../../core/use-cases/parseNaturalMovement';
+import { parseReceiptOcrText } from '../../core/use-cases/parseReceiptOcrText';
+import { buildPostSaveInsight } from '../../core/use-cases/buildPostSaveInsight';
+import { consumeSharedReceiptFromInbox, extractTextFromReceiptImage, validateReceiptFile } from '../../infrastructure/ocr/receiptOcrClient';
+import { calculateMonthlyCycle } from '../../core/use-cases/calculateMonthlyCycle';
+import { calculateBudgets } from '../../core/use-cases/calculateBudgets';
 import { centsToAmountInput } from '../../core/use-cases/addQuickAmount';
 import { calendarKey, combineDateAndTime, parseCalendarDate, timeKey } from '../../core/use-cases/calendar';
 import { defaultCashAccountId } from '../../core/use-cases/defaultPaymentAccount';
@@ -24,10 +40,11 @@ import { Badge } from '@/components/ui/badge';
 import { Segmented } from '@/components/ui/segmented';
 import { Switch } from '@/components/ui/switch';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
-import { CalendarDays, Check, CheckCircle2, Loader2, PencilLine, PieChart, Users, Wallet } from 'lucide-react';
+import { CalendarDays, Camera, Check, CheckCircle2, Loader2, Mic, MicOff, PencilLine, PieChart, Sparkles, Users, Wallet, X } from 'lucide-react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
+import { useVoiceInput } from '../hooks/useVoiceInput';
 import AmountHero from './AmountHero';
 import { AccountChips, DateTimeRow, FieldLabel, categoryIcon } from './quickRecordUi';
 
@@ -75,6 +92,10 @@ interface Props {
   sharedSpaces?: SharedSpaceOption[];
   /** Called instead of saving when the shared toggle is on; the host switches to the shared-expense form. */
   onContinueShared?: (draft: SharedExpenseDraft) => void;
+  /** True when opened from PWA Share Target (`/app?shared_receipt=1`, spec 018). */
+  sharedReceiptPending?: boolean;
+  /** Optional host callback to switch between Gasto/Ingreso tabs when OCR detects the opposite type. */
+  onSwitchType?: (next: 'EXPENSE' | 'INCOME') => void;
   autoFocusAmount?: boolean;
 }
 
@@ -84,7 +105,7 @@ const TYPE_OPTIONS = [
 ];
 
 export default function MovementForm({
-  userId, onComplete, onCancel, movement, type: typeProp, initialValues, links, onSavedAndNew, sharedSpaces = [], onContinueShared, autoFocusAmount = false,
+  userId, onComplete, onCancel, movement, type: typeProp, initialValues, links, onSavedAndNew, sharedSpaces = [], onContinueShared, sharedReceiptPending = false, onSwitchType, autoFocusAmount = false,
 }: Props) {
   const editing = Boolean(movement);
   const [internalType, setInternalType] = useState<MovementType>(movement?.type ?? 'EXPENSE');
@@ -131,15 +152,28 @@ export default function MovementForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [dataLoaded, setDataLoaded] = useState(false);
   const [amountError, setAmountError] = useState<string | null>(null);
+  const [exchangeRateInput, setExchangeRateInput] = useState<string>(() =>
+    formatExchangeRateMilli(movement?.exchange_rate_milli ?? DEFAULT_USD_PEN_RATE_MILLI),
+  );
+  const [exchangeRateError, setExchangeRateError] = useState<string | null>(null);
   const [dateError, setDateError] = useState<string | null>(null);
   const [adjustmentError, setAdjustmentError] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
-  const [savedNotice, setSavedNotice] = useState(false);
+  const [savedMessage, setSavedMessage] = useState<string>('');
+  const [quickPhrase, setQuickPhrase] = useState('');
+  const [quickHint, setQuickHint] = useState<string | null>(null);
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
+  const [receiptStatus, setReceiptStatus] = useState<'idle' | 'scanning' | 'done' | 'fallback' | 'error'>('idle');
+  const [receiptProgress, setReceiptProgress] = useState(0);
+  const [receiptMessage, setReceiptMessage] = useState<string | null>(null);
+  const receiptInputRef = useRef<HTMLInputElement>(null);
+  const receiptPreviewUrlRef = useRef<string | null>(null);
+  const sharedReceiptConsumedRef = useRef(false);
 
   const [shareOn, setShareOn] = useState(false);
   const [shareSpaceId, setShareSpaceId] = useState('');
 
-  useEffect(() => { setSavedNotice(false); }, [type]);
+  useEffect(() => { setSavedMessage(''); }, [type]);
 
   const categoryLabelId = useId();
   const subcategoryLabelId = useId();
@@ -153,12 +187,13 @@ export default function MovementForm({
       const catRepo = new LocalCategoryRepository();
       const goalRepo = new LocalSavingsGoalRepository();
 
-      const [cats, expCats, goals, sources, loadedAccounts] = await Promise.all([
+      const [cats, expCats, goals, sources, loadedAccounts, loadedProfile] = await Promise.all([
         catRepo.getDistributionCategories(userId),
         catRepo.getExpenseCategories(userId),
         goalRepo.getAll(userId),
         new LocalIncomeSourceRepository().getAll(userId),
         new LocalPaymentAccountRepository().getAll(userId),
+        new LocalProfileRepository().get(userId),
       ]);
 
       const orderedBuckets = [...cats].sort((a, b) => b.percentage - a.percentage);
@@ -180,6 +215,9 @@ export default function MovementForm({
       setSavingsGoals(goals);
       setIncomeSources(sources);
       setAccounts(loadedAccounts);
+      if (!movement?.exchange_rate_milli && loadedProfile?.usd_pen_rate_milli) {
+        setExchangeRateInput(formatExchangeRateMilli(loadedProfile.usd_pen_rate_milli));
+      }
       if (!movement) {
         const usable = usableAccounts(loadedAccounts);
         const preferred =
@@ -209,6 +247,21 @@ export default function MovementForm({
     });
     return () => { cancelled = true; };
   }, [userId, movement, initialValues, links]);
+
+  const selectedAccount = accounts.find(a => a.id === accountId);
+  const activeCurrency = normalizeCurrency(selectedAccount?.currency ?? movement?.currency);
+
+  const usdPreviewPenCents = useMemo(() => {
+    if (activeCurrency !== 'USD' || !amount.trim()) return null;
+    try {
+      const cents = parseMoney(amount);
+      if (cents <= 0) return null;
+      const rateMilli = parseExchangeRateMilli(exchangeRateInput);
+      return convertUsdCentsToPenCents(cents, rateMilli);
+    } catch {
+      return null;
+    }
+  }, [activeCurrency, amount, exchangeRateInput]);
 
   const subcategories = useMemo(
     () => subcategoriesByCategory[expenseCategoryId] ?? [],
@@ -244,9 +297,173 @@ export default function MovementForm({
     setFormError(null);
   };
 
-  const resetForNext = () => {
+  const applyNaturalPhrase = (phrase: string) => {
+    const trimmed = phrase.trim();
+    if (!trimmed) return;
+    const parsed = parseNaturalMovement(trimmed, {
+      now: new Date(),
+      accounts,
+      expenseCategories: allExpenseCategories,
+      incomeSources,
+    });
+    const labels: string[] = [];
+    if (!typeProp && parsed.type !== 'TRANSFER' && parsed.type !== type) {
+      setInternalType(parsed.type);
+    }
+    if (parsed.amountCents !== undefined) {
+      setAmount(centsToAmountInput(parsed.amountCents));
+      setAmountError(null);
+      labels.push('monto');
+    }
+    if (parsed.accountId) {
+      setAccountId(parsed.accountId);
+      labels.push('cuenta');
+    }
+    if (parsed.expenseCategoryId && type === 'EXPENSE') {
+      const cat = allExpenseCategories.find(c => c.id === parsed.expenseCategoryId);
+      if (cat) {
+        setExpenseCategoryId(cat.id);
+        setDistCategoryId(cat.distribution_category_id);
+        setExpenseSubcategoryId('');
+        labels.push('categoría');
+      }
+    }
+    if (parsed.incomeSourceId && type === 'INCOME') {
+      setIncomeSourceId(parsed.incomeSourceId);
+      labels.push('fuente');
+    }
+    if (parsed.date) {
+      setDate(calendarKey(parsed.date));
+      setDateError(null);
+      labels.push('fecha');
+    }
+    if (parsed.description) {
+      setDescription(parsed.description);
+    }
+    setSavedMessage('');
+    setQuickHint(labels.length > 0 ? `Detectado: ${labels.join(', ')}. Revisa y guarda.` : 'No se detectó un monto; completa los campos abajo.');
+  };
+
+  const voice = useVoiceInput((transcript, isFinal) => {
+    setQuickPhrase(transcript);
+    if (isFinal) applyNaturalPhrase(transcript);
+  });
+
+  const clearReceipt = () => {
+    if (receiptPreviewUrlRef.current && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(receiptPreviewUrlRef.current);
+    }
+    receiptPreviewUrlRef.current = null;
+    setReceiptPreviewUrl(null);
+    setReceiptStatus('idle');
+    setReceiptProgress(0);
+    setReceiptMessage(null);
+    if (receiptInputRef.current) receiptInputRef.current.value = '';
+  };
+
+  useEffect(() => () => {
+    if (receiptPreviewUrlRef.current && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(receiptPreviewUrlRef.current);
+      receiptPreviewUrlRef.current = null;
+    }
+  }, []);
+
+  const handleReceiptFile = async (file: File) => {
+    try {
+      validateReceiptFile(file);
+    } catch (err) {
+      setReceiptStatus('error');
+      setReceiptMessage(err instanceof Error ? err.message : 'No se pudo cargar la imagen.');
+      return;
+    }
+
+    if (receiptPreviewUrlRef.current && typeof URL.revokeObjectURL === 'function') {
+      URL.revokeObjectURL(receiptPreviewUrlRef.current);
+    }
+    const nextPreview = typeof URL.createObjectURL === 'function' ? URL.createObjectURL(file) : null;
+    receiptPreviewUrlRef.current = nextPreview;
+    setReceiptPreviewUrl(nextPreview);
+    setReceiptStatus('scanning');
+    setReceiptProgress(0);
+    setReceiptMessage('Leyendo captura en tu dispositivo...');
+    setSavedMessage('');
+
+    try {
+      const rawText = await extractTextFromReceiptImage(file, setReceiptProgress);
+      const parsed = parseReceiptOcrText(rawText, new Date());
+      const labels: string[] = [];
+
+      if (parsed.type !== type) {
+        if (onSwitchType) onSwitchType(parsed.type);
+        else if (!typeProp) setInternalType(parsed.type);
+      }
+      if (parsed.amountCents !== undefined) {
+        setAmount(centsToAmountInput(parsed.amountCents));
+        setAmountError(null);
+        labels.push('monto');
+      }
+      if (parsed.date) {
+        setDate(calendarKey(parsed.date));
+        setTime(timeKey(parsed.date));
+        setDateError(null);
+        labels.push('fecha');
+      }
+      if (parsed.description) {
+        setDescription(parsed.description);
+        labels.push('concepto');
+      }
+
+      const hintPhrase = [parsed.accountHint, parsed.description].filter(Boolean).join(' ');
+      if (hintPhrase) {
+        const matched = parseNaturalMovement(hintPhrase, {
+          now: new Date(),
+          accounts,
+          expenseCategories: allExpenseCategories,
+          incomeSources,
+        });
+        if (matched.accountId) {
+          setAccountId(matched.accountId);
+          labels.push('cuenta');
+        }
+        if (parsed.type === 'EXPENSE' && matched.expenseCategoryId) {
+          const cat = allExpenseCategories.find(c => c.id === matched.expenseCategoryId);
+          if (cat) {
+            setExpenseCategoryId(cat.id);
+            setDistCategoryId(cat.distribution_category_id);
+            setExpenseSubcategoryId('');
+            labels.push('categoría');
+          }
+        }
+      }
+
+      if (parsed.amountCents !== undefined) {
+        setReceiptStatus('done');
+        setReceiptMessage(`Detectado desde captura: ${labels.join(', ')}. Revisa y guarda.`);
+      } else {
+        setReceiptStatus('fallback');
+        setReceiptMessage('No pudimos detectar el monto exacto. Revisa tu captura arriba y complétalo abajo.');
+      }
+    } catch {
+      setReceiptStatus('fallback');
+      setReceiptMessage('No pudimos leer el texto automáticamente (puede que estés sin conexión). Revisa tu captura arriba y completa los datos abajo.');
+    }
+  };
+
+  useEffect(() => {
+    if (!sharedReceiptPending || editing || !dataLoaded || sharedReceiptConsumedRef.current) return;
+    sharedReceiptConsumedRef.current = true;
+    void consumeSharedReceiptFromInbox().then(file => {
+      if (file) void handleReceiptFile(file);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sharedReceiptPending, editing, dataLoaded]);
+
+  const resetForNext = (message = 'Registro guardado') => {
     setAmount('');
     setDescription('');
+    setQuickPhrase('');
+    setQuickHint(null);
+    clearReceipt();
     setExpenseSubcategoryId('');
     setSavingsGoalId('');
     setIsRecurring(false);
@@ -257,7 +474,7 @@ export default function MovementForm({
     setAmountError(null);
     setDateError(null);
     setAdjustmentError(null);
-    setSavedNotice(true);
+    setSavedMessage(message);
     amountRef.current?.focus();
   };
 
@@ -277,6 +494,24 @@ export default function MovementForm({
       return;
     }
     setAmountError(null);
+
+    let currencyFields: { currency?: 'USD'; exchange_rate_milli?: number; base_amount_cents?: number } = {};
+    if (activeCurrency === 'USD') {
+      try {
+        const rateMilli = parseExchangeRateMilli(exchangeRateInput);
+        currencyFields = {
+          currency: 'USD',
+          exchange_rate_milli: rateMilli,
+          base_amount_cents: convertUsdCentsToPenCents(amountInCents, rateMilli),
+        };
+        setExchangeRateError(null);
+      } catch (err) {
+        if (err instanceof DomainError) setExchangeRateError(err.message);
+        return;
+      }
+    } else {
+      setExchangeRateError(null);
+    }
 
     let when: Date;
     try {
@@ -338,6 +573,7 @@ export default function MovementForm({
         user_id: userId,
         type,
         amount: amountInCents,
+        ...currencyFields,
         date: when,
         description,
         distribution_category_id: distributionCategoryId,
@@ -354,7 +590,36 @@ export default function MovementForm({
       });
 
       if (andNew && !editing) {
-        resetForNext();
+        let feedback = 'Registro guardado';
+        if (type === 'EXPENSE' && !isAdjustment) {
+          try {
+            const [cycleStart, cycleEnd] = calculateMonthlyCycle(when);
+            const cycleMoves = await repo.getAllByCycle(userId, cycleStart, cycleEnd);
+            const activeExpenses = cycleMoves.filter(m => !m.deleted_at && m.type === 'EXPENSE' && !m.is_adjustment);
+            const cat = allExpenseCategories.find(c => c.id === expenseCategoryIdToSave);
+            const bucket = distCategories.find(b => b.id === distributionCategoryId);
+            const expectedIncome = incomeSources.reduce((sum, s) => sum + s.amount, 0);
+            const bucketBudget = calculateBudgets(expectedIncome, distCategories).find(b => b.id === distributionCategoryId)?.budget ?? 0;
+            const catSpent = activeExpenses
+              .filter(m => m.expense_category_id === expenseCategoryIdToSave)
+              .reduce((sum, m) => sum + effectiveBaseAmountCents(m), 0);
+            const bucketSpent = activeExpenses
+              .filter(m => m.distribution_category_id === distributionCategoryId)
+              .reduce((sum, m) => sum + effectiveBaseAmountCents(m), 0);
+            feedback = buildPostSaveInsight({
+              savedAmountCents: currencyFields.base_amount_cents ?? amountInCents,
+              type,
+              category: cat,
+              bucket,
+              categorySpentCents: catSpent,
+              bucketSpentCents: bucketSpent,
+              bucketBudgetCents: bucketBudget,
+            });
+          } catch {
+            // Keep default feedback if cycle insight read fails.
+          }
+        }
+        resetForNext(feedback);
         onSavedAndNew?.();
       } else {
         onComplete();
@@ -396,18 +661,171 @@ export default function MovementForm({
           />
         )}
 
+        {!editing && type !== 'TRANSFER' && (
+          <div className="space-y-2 rounded-2xl bg-surface-2/60 p-3" data-testid="natural-entry-bar">
+            <label htmlFor="quick-natural-phrase" className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+              <Sparkles className="size-3.5 text-success" aria-hidden="true" />
+              Entrada rápida offline
+            </label>
+            <div className="flex items-center gap-2">
+              <Input
+                id="quick-natural-phrase"
+                type="text"
+                placeholder="Ej. 25 almuerzo yape"
+                value={quickPhrase}
+                onChange={e => setQuickPhrase(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    applyNaturalPhrase(quickPhrase);
+                  }
+                }}
+                className="min-w-0 flex-1 bg-card"
+              />
+              {voice.supported && (
+                <Button
+                  type="button"
+                  variant={voice.listening ? 'destructive' : 'outline'}
+                  size="icon"
+                  aria-label={voice.listening ? 'Detener dictado por voz' : 'Dictar por voz'}
+                  aria-pressed={voice.listening}
+                  onClick={() => (voice.listening ? voice.stop() : voice.start())}
+                >
+                  {voice.listening ? <MicOff className="size-4" aria-hidden="true" /> : <Mic className="size-4" aria-hidden="true" />}
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!quickPhrase.trim()}
+                onClick={() => applyNaturalPhrase(quickPhrase)}
+              >
+                Aplicar
+              </Button>
+            </div>
+            {quickHint && <p role="status" className="text-xs text-muted-foreground">{quickHint}</p>}
+            {voice.error && <p role="alert" className="text-xs text-destructive">{voice.error}</p>}
+            <input
+              ref={receiptInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              aria-label="Seleccionar captura o boleta"
+              className="sr-only"
+              onChange={e => {
+                const file = e.target.files?.[0];
+                if (file) void handleReceiptFile(file);
+              }}
+            />
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={receiptStatus === 'scanning'}
+                onClick={() => receiptInputRef.current?.click()}
+                className="min-h-11 px-2.5 text-xs text-muted-foreground hover:text-foreground"
+              >
+                {receiptStatus === 'scanning' ? (
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Camera className="size-3.5" aria-hidden="true" />
+                )}
+                {receiptStatus === 'scanning'
+                  ? `Leyendo captura${receiptProgress > 0 ? ` (${receiptProgress}%)` : '...'}`
+                  : 'Leer captura / boleta'}
+              </Button>
+              {receiptPreviewUrl && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearReceipt}
+                  className="min-h-11 px-2 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  <X className="size-3.5" aria-hidden="true" />
+                  Quitar captura
+                </Button>
+              )}
+            </div>
+            {receiptPreviewUrl && (
+              <div className="flex items-start gap-3 rounded-xl border border-border/60 bg-card p-2.5" data-testid="receipt-preview">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={receiptPreviewUrl}
+                  alt="Vista previa del comprobante"
+                  className="h-20 w-16 shrink-0 rounded-lg border border-border/50 object-cover"
+                />
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-xs font-medium text-foreground">Comprobante adjunto (solo en este dispositivo)</p>
+                  {receiptMessage && (
+                    <p
+                      role={receiptStatus === 'error' ? 'alert' : 'status'}
+                      className={cn('text-xs', receiptStatus === 'error' ? 'text-destructive' : 'text-muted-foreground')}
+                    >
+                      {receiptMessage}
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+            {!receiptPreviewUrl && receiptMessage && (
+              <p
+                role={receiptStatus === 'error' ? 'alert' : 'status'}
+                className={cn('text-xs', receiptStatus === 'error' ? 'text-destructive' : 'text-muted-foreground')}
+              >
+                {receiptMessage}
+              </p>
+            )}
+          </div>
+        )}
+
         <AmountHero
           value={amount}
+          currency={activeCurrency}
           inputRef={amountRef}
           autoFocus={autoFocusAmount}
           badge={typeBadge}
           error={amountError}
           onChange={value => {
             setAmount(value);
-            setSavedNotice(false);
+            setSavedMessage('');
             if (amountError) setAmountError(null);
           }}
         />
+
+        {activeCurrency === 'USD' && (
+          <div className="space-y-2 rounded-2xl border border-border/70 bg-surface-2/60 p-3" data-testid="usd-conversion-preview">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-medium text-foreground">
+                {usdPreviewPenCents !== null
+                  ? `Equivalente consolidado: ≈ ${formatMoney(usdPreviewPenCents)}`
+                  : 'Cuenta en dólares (US$)'}
+              </span>
+              <div className="flex items-center gap-1.5">
+                <label htmlFor="movement-exchange-rate" className="text-xs text-muted-foreground">
+                  T.C. S/
+                </label>
+                <Input
+                  id="movement-exchange-rate"
+                  type="text"
+                  inputMode="decimal"
+                  aria-label="Tipo de cambio USD a PEN"
+                  value={exchangeRateInput}
+                  onChange={e => {
+                    setExchangeRateInput(e.target.value.replace(/[^0-9.,]/g, ''));
+                    if (exchangeRateError) setExchangeRateError(null);
+                  }}
+                  className="h-9 w-24 bg-card text-right text-xs tabular-nums"
+                />
+              </div>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Este tipo de cambio se congela al guardar para no alterar meses anteriores.
+            </p>
+            {exchangeRateError && <p role="alert" className="text-xs text-destructive">{exchangeRateError}</p>}
+          </div>
+        )}
 
         {/* Essential fields */}
         <div className="space-y-4 rounded-2xl bg-card p-4 shadow-card">
@@ -498,7 +916,7 @@ export default function MovementForm({
               value={description}
               onChange={(e) => {
                 setDescription(e.target.value);
-                setSavedNotice(false);
+                setSavedMessage('');
                 if (adjustmentError) setAdjustmentError(null);
               }}
             />
@@ -628,8 +1046,8 @@ export default function MovementForm({
         )}
 
         <div className="sticky -bottom-4 z-10 -mx-4 -mb-4 space-y-1 border-t border-border/60 bg-popover px-4 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-          <p role="status" aria-live="polite" className={cn('min-h-5 text-center text-body-md text-success', !savedNotice && 'sr-only')}>
-            {savedNotice ? 'Registro guardado' : ''}
+          <p role="status" aria-live="polite" className={cn('min-h-5 text-center text-body-md text-success', !savedMessage && 'sr-only')}>
+            {savedMessage}
           </p>
           <div className={cn(editing && 'flex gap-3')}>
             {editing && (

@@ -7,6 +7,8 @@ import type {
 } from '../domain/models/types';
 import { calendarKey } from './calendar';
 import { calculateMonthlyCycle } from './calculateMonthlyCycle';
+import { calculateAccountBalances } from './calculateAccountBalances';
+import { convertToBasePenCents, DEFAULT_USD_PEN_RATE_MILLI, effectiveBaseAmountCents } from './convertMoneyCents';
 
 export interface CalculateMonthBalanceInput {
   month: Date;
@@ -14,6 +16,8 @@ export interface CalculateMonthBalanceInput {
   movements: Movement[];
   distributionCategories: DistributionCategory[];
   balanceSince?: string;
+  /** Optional USD -> PEN reference rate in integer thousandths for converting USD opening balances (spec 019). */
+  usdPenRateMilli?: number;
 }
 
 type AccountRole = 'S' | 'V' | 'C' | 'ignored';
@@ -52,6 +56,9 @@ interface ActiveAccountMeta {
  */
 export function calculateMonthBalance(input: CalculateMonthBalanceInput): MonthBalance {
   const { month, accounts, movements, distributionCategories, balanceSince } = input;
+  const rateMilli = input.usdPenRateMilli ?? DEFAULT_USD_PEN_RATE_MILLI;
+  const openingPen = (acc: PaymentAccount) => convertToBasePenCents(acc.opening_balance, acc.currency, rateMilli);
+  const movePen = (m: Movement) => effectiveBaseAmountCents(m, rateMilli);
   const [, targetEnd] = calculateMonthlyCycle(month);
   const targetMonth = toYearMonth(month);
   const prevMonth = prevYearMonth(targetMonth);
@@ -107,27 +114,28 @@ export function calculateMonthBalance(input: CalculateMonthBalanceInput): MonthB
     for (const meta of activeAccounts) {
       if (meta.role !== 'S') continue;
       if (meta.openMonth !== undefined && meta.openMonth > includeOpeningUpToMonth) continue;
-      total += meta.account.opening_balance;
+      total += openingPen(meta.account);
       spendableIds.add(meta.account.id);
     }
     for (const m of liveMovements) {
       if (m.date.getTime() > cutoffEnd.getTime()) break;
       const moveDay = calendarKey(m.date);
+      const a = movePen(m);
       if (m.type === 'TRANSFER') {
         if (m.account_id && spendableIds.has(m.account_id)) {
           const fromMeta = activeMap.get(m.account_id)!;
-          if (fromMeta.openDay === undefined || moveDay >= fromMeta.openDay) total -= m.amount;
+          if (fromMeta.openDay === undefined || moveDay >= fromMeta.openDay) total -= a;
         }
         if (m.to_account_id && spendableIds.has(m.to_account_id)) {
           const toMeta = activeMap.get(m.to_account_id)!;
-          if (toMeta.openDay === undefined || moveDay >= toMeta.openDay) total += m.amount;
+          if (toMeta.openDay === undefined || moveDay >= toMeta.openDay) total += a;
         }
       } else if (m.account_id === undefined) {
-        total += m.type === 'INCOME' ? m.amount : -m.amount;
+        total += m.type === 'INCOME' ? a : -a;
       } else if (spendableIds.has(m.account_id)) {
         const meta = activeMap.get(m.account_id)!;
         if (meta.openDay === undefined || moveDay >= meta.openDay) {
-          total += m.type === 'INCOME' ? m.amount : -m.amount;
+          total += m.type === 'INCOME' ? a : -a;
         }
       }
     }
@@ -147,7 +155,7 @@ export function calculateMonthBalance(input: CalculateMonthBalanceInput): MonthB
   for (const meta of cardMetas) {
     // Only include opening_balance once the card is opened (at or before targetMonth).
     const existsAtTarget = meta.openMonth === undefined || meta.openMonth <= targetMonth;
-    const initBal = existsAtTarget ? meta.account.opening_balance : 0;
+    const initBal = existsAtTarget ? openingPen(meta.account) : 0;
     cardBalance.set(meta.account.id, initBal);
     prevDebt.set(meta.account.id, 0);
     currDebt.set(meta.account.id, 0);
@@ -163,7 +171,7 @@ export function calculateMonthBalance(input: CalculateMonthBalanceInput): MonthB
     // Initialize cards that exist on or before M0 with their opening_balance before M0.
     for (const meta of cardMetas) {
       if (meta.openMonth === undefined || meta.openMonth <= balanceSince!) {
-        cardBalance.set(meta.account.id, meta.account.opening_balance);
+        cardBalance.set(meta.account.id, openingPen(meta.account));
       } else {
         cardBalance.set(meta.account.id, 0);
       }
@@ -171,23 +179,24 @@ export function calculateMonthBalance(input: CalculateMonthBalanceInput): MonthB
     while (idx < liveMovements.length && liveMovements[idx].date.getTime() < m0Start.getTime()) {
       const m = liveMovements[idx];
       const moveDay = calendarKey(m.date);
+      const a = movePen(m);
       if (m.type === 'TRANSFER') {
         if (m.account_id && cardIds.has(m.account_id)) {
           const meta = activeMap.get(m.account_id)!;
           if (meta.openDay === undefined || moveDay >= meta.openDay) {
-            cardBalance.set(m.account_id, (cardBalance.get(m.account_id) ?? 0) - m.amount);
+            cardBalance.set(m.account_id, (cardBalance.get(m.account_id) ?? 0) - a);
           }
         }
         if (m.to_account_id && cardIds.has(m.to_account_id)) {
           const meta = activeMap.get(m.to_account_id)!;
           if (meta.openDay === undefined || moveDay >= meta.openDay) {
-            cardBalance.set(m.to_account_id, (cardBalance.get(m.to_account_id) ?? 0) + m.amount);
+            cardBalance.set(m.to_account_id, (cardBalance.get(m.to_account_id) ?? 0) + a);
           }
         }
       } else if (m.account_id && cardIds.has(m.account_id)) {
         const meta = activeMap.get(m.account_id)!;
         if (meta.openDay === undefined || moveDay >= meta.openDay) {
-          const delta = m.type === 'INCOME' ? m.amount : -m.amount;
+          const delta = m.type === 'INCOME' ? a : -a;
           cardBalance.set(m.account_id, (cardBalance.get(m.account_id) ?? 0) + delta);
         }
       }
@@ -199,31 +208,33 @@ export function calculateMonthBalance(input: CalculateMonthBalanceInput): MonthB
         prevDebt.set(meta.account.id, Math.max(0, -(cardBalance.get(meta.account.id) ?? 0)));
       } else if (meta.openMonth <= targetMonth) {
         // Card opened in a month after M0: its initial negative balance is previousDebt.
-        cardBalance.set(meta.account.id, meta.account.opening_balance);
-        prevDebt.set(meta.account.id, Math.max(0, -meta.account.opening_balance));
+        const initPen = openingPen(meta.account);
+        cardBalance.set(meta.account.id, initPen);
+        prevDebt.set(meta.account.id, Math.max(0, -initPen));
       }
     }
   } else {
     // No balanceSince -> no cards tracked; process up to targetEnd purely for cardBalance.
     for (const m of liveMovements) {
       const moveDay = calendarKey(m.date);
+      const a = movePen(m);
       if (m.type === 'TRANSFER') {
         if (m.account_id && cardIds.has(m.account_id)) {
           const meta = activeMap.get(m.account_id)!;
           if (meta.openDay === undefined || moveDay >= meta.openDay) {
-            cardBalance.set(m.account_id, (cardBalance.get(m.account_id) ?? 0) - m.amount);
+            cardBalance.set(m.account_id, (cardBalance.get(m.account_id) ?? 0) - a);
           }
         }
         if (m.to_account_id && cardIds.has(m.to_account_id)) {
           const meta = activeMap.get(m.to_account_id)!;
           if (meta.openDay === undefined || moveDay >= meta.openDay) {
-            cardBalance.set(m.to_account_id, (cardBalance.get(m.to_account_id) ?? 0) + m.amount);
+            cardBalance.set(m.to_account_id, (cardBalance.get(m.to_account_id) ?? 0) + a);
           }
         }
       } else if (m.account_id && cardIds.has(m.account_id)) {
         const meta = activeMap.get(m.account_id)!;
         if (meta.openDay === undefined || moveDay >= meta.openDay) {
-          const delta = m.type === 'INCOME' ? m.amount : -m.amount;
+          const delta = m.type === 'INCOME' ? a : -a;
           cardBalance.set(m.account_id, (cardBalance.get(m.account_id) ?? 0) + delta);
         }
       }
@@ -242,7 +253,7 @@ export function calculateMonthBalance(input: CalculateMonthBalanceInput): MonthB
   for (const meta of activeAccounts) {
     if (meta.role !== 'S') continue;
     if (meta.openMonth === targetMonth && targetMonth !== balanceSince) {
-      ajuste += meta.account.opening_balance;
+      ajuste += openingPen(meta.account);
     }
   }
 
@@ -257,7 +268,7 @@ export function calculateMonthBalance(input: CalculateMonthBalanceInput): MonthB
 
   // Helper: classify flows for a movement inside targetMonth when M < balanceSince (or balanceSince undefined)
   const classifyUntrackedMovement = (m: Movement, moveDay: string) => {
-    const a = m.amount;
+    const a = movePen(m);
     if (m.is_adjustment) {
       const role = roleFor(m.account_id, moveDay, true);
       if (role === 'S') {
@@ -321,11 +332,15 @@ export function calculateMonthBalance(input: CalculateMonthBalanceInput): MonthB
     const cards: CardDebtSummary[] = cardMetas
       .filter(meta => meta.openMonth === undefined || meta.openMonth <= targetMonth)
       .map(meta => {
-        const bal = cardBalance.get(meta.account.id) ?? 0;
+        const isUsd = meta.account.currency === 'USD';
+        const bal = isUsd
+          ? (calculateAccountBalances([meta.account], liveMovements)[meta.account.id] ?? 0)
+          : (cardBalance.get(meta.account.id) ?? 0);
         const owed = Math.max(0, -bal);
         return {
           accountId: meta.account.id,
           name: meta.account.name,
+          ...(isUsd ? { currency: 'USD' as const } : {}),
           owed,
           previousDebt: owed,
           creditLimit: meta.account.credit_limit,
@@ -356,7 +371,7 @@ export function calculateMonthBalance(input: CalculateMonthBalanceInput): MonthB
 
     const moveDay = calendarKey(m.date);
     const inTargetMonth = toYearMonth(m.date) === targetMonth;
-    const a = m.amount;
+    const a = movePen(m);
 
     if (m.is_adjustment) {
       const role = roleFor(m.account_id, moveDay, true);
@@ -489,12 +504,16 @@ export function calculateMonthBalance(input: CalculateMonthBalanceInput): MonthB
   const cards: CardDebtSummary[] = cardMetas
     .filter(meta => meta.openMonth === undefined || meta.openMonth <= targetMonth)
     .map(meta => {
-      const bal = cardBalance.get(meta.account.id) ?? 0;
+      const isUsd = meta.account.currency === 'USD';
+      const bal = isUsd
+        ? (calculateAccountBalances([meta.account], liveMovements)[meta.account.id] ?? 0)
+        : (cardBalance.get(meta.account.id) ?? 0);
       const owed = Math.max(0, -bal);
-      const previousDebt = prevDebt.get(meta.account.id) ?? 0;
+      const previousDebt = isUsd ? owed : (prevDebt.get(meta.account.id) ?? 0);
       return {
         accountId: meta.account.id,
         name: meta.account.name,
+        ...(isUsd ? { currency: 'USD' as const } : {}),
         owed,
         previousDebt,
         creditLimit: meta.account.credit_limit,
