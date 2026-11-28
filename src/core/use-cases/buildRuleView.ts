@@ -12,6 +12,11 @@ export interface RuleCategory {
   spent: number;
   /** Whole-number percent of the bucket's spending that went to this category (0 when the bucket has none). */
   share: number;
+  /** Optional explicit monthly spending limit in cents (spec 017). */
+  monthlyLimit?: number;
+  /** Whole-number percent used against monthlyLimit (when defined). */
+  limitUsedPercent?: number;
+  limitStatus?: BudgetStatus;
   subcategories: RuleSubcategory[];
 }
 
@@ -61,6 +66,7 @@ export function buildRuleView(
 ): RuleView {
   const breakdown = calculateCategoryBreakdown(movements, distributionCategories, expenseCategories, expenseSubcategories);
   const budgets = calculateBudgets(expectedIncome, distributionCategories);
+  const limitByCategoryId = new Map(expenseCategories.map(c => [c.id, c.monthly_limit]));
 
   const buckets: RuleBucket[] = [...budgets]
     .sort((a, b) => b.percentage - a.percentage || a.name.localeCompare(b.name, 'es'))
@@ -70,13 +76,22 @@ export function buildRuleView(
       const progress = budgeted.budget > 0 ? (spent / budgeted.budget) * 100 : 0;
       const categories: RuleCategory[] = [...(bucket?.categories ?? [])]
         .sort((a, b) => b.spent - a.spent || a.name.localeCompare(b.name, 'es'))
-        .map(cat => ({
-          id: cat.id,
-          name: cat.name,
-          spent: cat.spent,
-          share: spent > 0 ? Math.min(100, Math.round((cat.spent * 100) / spent)) : 0,
-          subcategories: cat.subcategories.map(sub => ({ id: sub.id, name: sub.name, spent: sub.spent })),
-        }));
+        .map(cat => {
+          const monthlyLimit = limitByCategoryId.get(cat.id);
+          const limitProgress = monthlyLimit && monthlyLimit > 0 ? (cat.spent / monthlyLimit) * 100 : undefined;
+          return {
+            id: cat.id,
+            name: cat.name,
+            spent: cat.spent,
+            share: spent > 0 ? Math.min(100, Math.round((cat.spent * 100) / spent)) : 0,
+            ...(monthlyLimit && monthlyLimit > 0 ? {
+              monthlyLimit,
+              limitUsedPercent: Math.round(limitProgress!),
+              limitStatus: budgetStatusFor(limitProgress!),
+            } : {}),
+            subcategories: cat.subcategories.map(sub => ({ id: sub.id, name: sub.name, spent: sub.spent })),
+          };
+        });
       const categorized = categories.reduce((sum, cat) => sum + cat.spent, 0);
       return {
         id: budgeted.id,

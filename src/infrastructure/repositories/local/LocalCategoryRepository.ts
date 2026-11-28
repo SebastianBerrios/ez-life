@@ -80,6 +80,9 @@ export class LocalCategoryRepository implements ICategoryRepository {
     const bucket = await db.distribution_categories.get(data.distribution_category_id);
     if (!data.name.trim() || !bucket || bucket.deleted_at || bucket.user_id !== data.user_id) throw new DomainError('La categoría requiere nombre y una categoría de distribución propia.');
     if (existing && existing.user_id !== data.user_id) throw new DomainError('La categoría pertenece a otra cuenta.');
+    if (data.monthly_limit !== undefined && (!Number.isSafeInteger(data.monthly_limit) || data.monthly_limit <= 0)) {
+      throw new DomainError('El límite mensual debe ser un monto mayor a cero.');
+    }
     if (initialSubcategories?.some(name => !name.trim())) throw new DomainError('Las subcategorías requieren un nombre.');
     if (existing && existing.distribution_category_id !== data.distribution_category_id && await db.movements.filter(row => row.expense_category_id === id && !row.deleted_at).count()) throw new DomainError('No se puede cambiar la categoría de distribución de una categoría con movimientos.');
     const cat = existing ? { ...existing, ...data, id, updated_at: now } : { ...data, id, created_at: nextCreatedAt(), updated_at: now };

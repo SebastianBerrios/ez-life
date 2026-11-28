@@ -1,4 +1,4 @@
-import { Debt, Goal, Notification, PendingRegistration, SavingsGoal, SharedMovement, Task, UUID } from '../domain/models/types';
+import { Debt, ExpenseCategory, Goal, Notification, PendingRegistration, SavingsGoal, SharedMovement, Task, UUID } from '../domain/models/types';
 import { evaluateGoalCompletion } from './evaluateGoalCompletion';
 import { daysUntilDue } from './calendar';
 import { BudgetedCategory } from './calculateBudgets';
@@ -30,6 +30,10 @@ export interface EvaluateNotificationsParams {
   existingNotifications: Notification[];
   /** Visible (neither skipped nor covered) items from "Por registrar" (spec 013 FR-017). */
   pendingRegistrations?: PendingRegistration[];
+  /** Expense categories with optional monthly_limit (spec 017 FR-005). */
+  expenseCategories?: ExpenseCategory[];
+  /** Spent cents in the current cycle per expense_category_id (spec 017 FR-005). */
+  spentByCategoryId?: Record<UUID, number>;
 }
 
 export type NewNotification = Omit<Notification, 'id' | 'created_at' | 'updated_at'>;
@@ -82,6 +86,8 @@ export function evaluateNotifications(params: EvaluateNotificationsParams): NewN
     notificationHour,
     existingNotifications,
     pendingRegistrations = [],
+    expenseCategories = [],
+    spentByCategoryId = {},
   } = params;
 
   const notifications: NewNotification[] = [];
@@ -254,6 +260,40 @@ export function evaluateNotifications(params: EvaluateNotificationsParams): NewN
       related_id: item.key,
       cycle_key: monthKey,
     });
+  }
+
+  // 10. category_limit_80 / category_limit_100 — per expense category with an explicit monthly_limit (spec 017, Principio XI).
+  for (const category of expenseCategories) {
+    const limit = category.monthly_limit;
+    if (!limit || limit <= 0) continue;
+
+    const spent = spentByCategoryId[category.id] ?? 0;
+    if (spent >= limit) {
+      if (!hasEquivalent(existingNotifications, 'category_limit_100', category.id, monthKey)) {
+        notifications.push({
+          user_id: userId,
+          type: 'category_limit_100',
+          title: 'Límite mensual alcanzado',
+          body: `Alcanzaste tu límite de ${formatMoney(limit)} en ${category.name} (${formatMoney(spent)}).`,
+          related_id: category.id,
+          cycle_key: monthKey,
+        });
+      }
+      continue;
+    }
+
+    if (spent / limit >= BUDGET_ALERT_THRESHOLD) {
+      if (!hasEquivalent(existingNotifications, 'category_limit_80', category.id, monthKey)) {
+        notifications.push({
+          user_id: userId,
+          type: 'category_limit_80',
+          title: 'Límite de categoría cerca',
+          body: `Llevas ${formatMoney(spent)} de ${formatMoney(limit)} en ${category.name}.`,
+          related_id: category.id,
+          cycle_key: monthKey,
+        });
+      }
+    }
   }
 
   return notifications;

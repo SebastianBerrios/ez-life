@@ -5,6 +5,9 @@ import { Plus, Trash2, X } from 'lucide-react';
 import { LocalCategoryRepository } from '../../infrastructure/repositories/local/LocalCategoryRepository';
 import { LocalMovementRepository } from '../../infrastructure/repositories/local/LocalMovementRepository';
 import { validateDeletion } from '../../core/use-cases/validateDeletion';
+import { parseMoney } from '../../core/use-cases/parseMoney';
+import { centsToAmountInput } from '../../core/use-cases/addQuickAmount';
+import { formatMoney } from '../../core/use-cases/formatMoney';
 import { DomainError } from '../../core/domain/errors/DomainError';
 import { DistributionCategory, ExpenseCategory, ExpenseSubcategory } from '../../core/domain/models/types';
 import { uuidv7 } from 'uuidv7';
@@ -43,6 +46,9 @@ export default function OnboardingStep6({ profileId, onComplete }: Props) {
   // New subcategory input — keyed by categoryId
   const [newSubName, setNewSubName] = useState<Record<string, string>>({});
   const [addingSubFor, setAddingSubFor] = useState<string | null>(null);
+  // Optional monthly limit input — keyed by categoryId
+  const [editingLimitFor, setEditingLimitFor] = useState<string | null>(null);
+  const [limitDrafts, setLimitDrafts] = useState<Record<string, string>>({});
 
   // Blocked-delete notices fade on their own (keyed by the category/subcategory that caused them);
   // a seeding failure is not transient, so it stays in its own state.
@@ -110,6 +116,34 @@ export default function OnboardingStep6({ profileId, onComplete }: Props) {
     }
     await catRepo.deleteExpenseCategory(categoryId);
     await loadAll();
+  };
+
+  const handleSaveCategoryLimit = async (category: ExpenseCategory) => {
+    clearNotices();
+    const raw = (limitDrafts[category.id] ?? '').trim();
+    let monthly_limit: number | undefined;
+    if (raw !== '') {
+      try {
+        monthly_limit = parseMoney(raw);
+        if (monthly_limit <= 0) throw new DomainError('El límite mensual debe ser mayor a cero.');
+      } catch (err) {
+        showError(category.id, err instanceof DomainError ? err.message : 'Ingresa un monto válido para el límite.');
+        return;
+      }
+    }
+    try {
+      await catRepo.saveExpenseCategory({
+        id: category.id,
+        user_id: category.user_id,
+        distribution_category_id: category.distribution_category_id,
+        name: category.name,
+        monthly_limit,
+      });
+      setEditingLimitFor(null);
+      await loadAll();
+    } catch (err) {
+      showError(category.id, err instanceof Error ? err.message : 'No se pudo guardar el límite.');
+    }
   };
 
   const handleAddSubcategory = async (categoryId: string) => {
@@ -184,19 +218,64 @@ export default function OnboardingStep6({ profileId, onComplete }: Props) {
                     <div key={category.id} className="space-y-2 rounded-lg bg-surface-2 p-3">
                       {/* Category header */}
                       <div className="flex items-center justify-between gap-2">
-                        <span className="min-w-0 break-words text-body-md font-semibold text-foreground">{category.name}</span>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDeleteCategory(category.id)}
-                          className="shrink-0 text-destructive hover:text-destructive"
-                          aria-label={`Eliminar categoría ${category.name}`}
-                        >
-                          <Trash2 />
-                          Eliminar
-                        </Button>
+                        <div className="min-w-0">
+                          <span className="block break-words text-body-md font-semibold text-foreground">{category.name}</span>
+                          {category.monthly_limit && (
+                            <span className="text-xs text-muted-foreground">
+                              Límite mensual: {formatMoney(category.monthly_limit)}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex shrink-0 items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => {
+                              setEditingLimitFor(editingLimitFor === category.id ? null : category.id);
+                              setLimitDrafts(prev => ({
+                                ...prev,
+                                [category.id]: category.monthly_limit ? centsToAmountInput(category.monthly_limit) : '',
+                              }));
+                            }}
+                            aria-label={`Límite mensual de ${category.name}`}
+                          >
+                            {category.monthly_limit ? 'Editar límite' : 'Límite'}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeleteCategory(category.id)}
+                            className="shrink-0 text-destructive hover:text-destructive"
+                            aria-label={`Eliminar categoría ${category.name}`}
+                          >
+                            <Trash2 />
+                            Eliminar
+                          </Button>
+                        </div>
                       </div>
+
+                      {editingLimitFor === category.id && (
+                        <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card p-2.5">
+                          <Input
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="Ej. 400.00 (vacío para quitar)"
+                            aria-label={`Monto de límite mensual para ${category.name}`}
+                            value={limitDrafts[category.id] ?? ''}
+                            onChange={(e) => setLimitDrafts(prev => ({ ...prev, [category.id]: e.target.value }))}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') { e.preventDefault(); void handleSaveCategoryLimit(category); }
+                              if (e.key === 'Escape') setEditingLimitFor(null);
+                            }}
+                            className="min-w-0 flex-1"
+                          />
+                          <Button type="button" size="sm" onClick={() => void handleSaveCategoryLimit(category)}>
+                            Guardar
+                          </Button>
+                        </div>
+                      )}
 
                       {errors[category.id] && (
                         <p role="alert" className="text-body-md text-destructive">{errors[category.id]}</p>

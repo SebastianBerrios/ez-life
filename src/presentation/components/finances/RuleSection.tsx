@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { Money } from '@/components/ui/money';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
-import { formatMoney } from '../../../core/use-cases/formatMoney';
+import { formatMoney, MASKED_AMOUNT, maskMoneyText } from '../../../core/use-cases/formatMoney';
 import type { RuleBucket, RuleCategory, RuleView } from '../../../core/use-cases/buildRuleView';
 import { formatRuleBucketPhrase } from '../../../core/use-cases/formatFinancesPhrases';
 import { STATUS_DOT_CLASS, STATUS_LABEL, STATUS_PROGRESS_CLASS } from './ruleStatusUi';
@@ -23,7 +23,7 @@ function bucketPillClass(bucket: RuleBucket, isSavings: boolean, index: number):
   return 'bg-pill-savings text-pill-savings-foreground';
 }
 
-function CategoryRow({ category, bucketName }: { category: RuleCategory; bucketName: string }) {
+function CategoryRow({ category, bucketName, hidden = false }: { category: RuleCategory; bucketName: string; hidden?: boolean }) {
   const [open, setOpen] = useState(false);
   const expandable = category.subcategories.length > 0;
 
@@ -31,7 +31,7 @@ function CategoryRow({ category, bucketName }: { category: RuleCategory; bucketN
     <>
       <span className="min-w-0 truncate text-sm font-medium text-foreground">{category.name}</span>
       <span className="flex shrink-0 items-center gap-1.5">
-        <Money cents={category.spent} size="sm" className="font-semibold" />
+        <Money cents={category.spent} hidden={hidden} size="sm" className="font-semibold" />
         {expandable && (
           open
             ? <ChevronUp className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -55,14 +55,22 @@ function CategoryRow({ category, bucketName }: { category: RuleCategory; bucketN
       ) : (
         <div className="flex min-h-11 items-center justify-between gap-3 px-1">{head}</div>
       )}
-      <Progress value={category.share} aria-label={`Participación de ${category.name} en ${bucketName}`} />
-      <span className="text-xs text-muted-foreground">{category.share}% de {bucketName}</span>
+      <Progress
+        value={category.monthlyLimit ? Math.min(category.limitUsedPercent ?? 0, 100) : category.share}
+        className={category.limitStatus ? STATUS_PROGRESS_CLASS[category.limitStatus] : undefined}
+        aria-label={category.monthlyLimit ? `Límite mensual de ${category.name}` : `Participación de ${category.name} en ${bucketName}`}
+      />
+      <span className="text-xs text-muted-foreground">
+        {category.monthlyLimit
+          ? `Llevas ${hidden ? MASKED_AMOUNT : formatMoney(category.spent)} de ${hidden ? MASKED_AMOUNT : formatMoney(category.monthlyLimit)} (${category.limitUsedPercent ?? 0}% del límite)`
+          : `${category.share}% de ${bucketName}`}
+      </span>
       {expandable && open && (
         <ul className="ml-3 flex flex-col gap-1 pl-3">
           {category.subcategories.map(sub => (
             <li key={sub.id} className="flex justify-between gap-3 text-xs text-muted-foreground">
               <span className="min-w-0 truncate">{sub.name}</span>
-              <span className="shrink-0 tabular-nums">{formatMoney(sub.spent)}</span>
+              <span className="shrink-0 tabular-nums">{hidden ? MASKED_AMOUNT : formatMoney(sub.spent)}</span>
             </li>
           ))}
         </ul>
@@ -75,10 +83,12 @@ interface BucketCardProps {
   bucket: RuleBucket;
   isSavings: boolean;
   index: number;
+  hidden?: boolean;
 }
 
-function BucketCard({ bucket, isSavings, index }: BucketCardProps) {
-  const phrase = formatRuleBucketPhrase(bucket, isSavings);
+function BucketCard({ bucket, isSavings, index, hidden = false }: BucketCardProps) {
+  const rawPhrase = formatRuleBucketPhrase(bucket, isSavings);
+  const phrase = hidden ? maskMoneyText(rawPhrase) : rawPhrase;
   const progressValue = Math.min(Math.max(bucket.progress, 0), 100);
   const categoryCount = bucket.categories.length + (bucket.uncategorized > 0 ? 1 : 0);
 
@@ -124,12 +134,12 @@ function BucketCard({ bucket, isSavings, index }: BucketCardProps) {
         >
           <ul className="flex flex-col gap-2">
             {bucket.categories.map(category => (
-              <CategoryRow key={category.id} category={category} bucketName={bucket.name} />
+              <CategoryRow key={category.id} category={category} bucketName={bucket.name} hidden={hidden} />
             ))}
             {bucket.uncategorized > 0 && (
               <li className="flex min-h-11 items-center justify-between gap-3 px-1">
                 <span className="text-sm text-muted-foreground">Sin categoría</span>
-                <Money cents={bucket.uncategorized} size="sm" className="font-semibold" />
+                <Money cents={bucket.uncategorized} hidden={hidden} size="sm" className="font-semibold" />
               </li>
             )}
           </ul>
@@ -144,10 +154,11 @@ function BucketCard({ bucket, isSavings, index }: BucketCardProps) {
 interface Props {
   rule: RuleView;
   savingsBucketIds?: ReadonlySet<string>;
+  hidden?: boolean;
 }
 
 /** Regla 50/30/20: single hero % spent of monthly income + warm bucket cards with pastel pills. */
-export default function RuleSection({ rule, savingsBucketIds }: Props) {
+export default function RuleSection({ rule, savingsBucketIds, hidden = false }: Props) {
   if (!rule.hasBuckets) {
     return (
       <div aria-label="Regla 50/30/20" role="group" data-testid="rule-section">
@@ -170,7 +181,7 @@ export default function RuleSection({ rule, savingsBucketIds }: Props) {
               {rule.spentPercentOfBase}%
             </p>
             <p className="text-sm text-muted-foreground">
-              Llevas {formatMoney(rule.totalSpent)} de {formatMoney(rule.base)} de tu ingreso mensual.
+              Llevas {hidden ? MASKED_AMOUNT : formatMoney(rule.totalSpent)} de {hidden ? MASKED_AMOUNT : formatMoney(rule.base)} de tu ingreso mensual.
             </p>
           </>
         ) : (
@@ -190,6 +201,7 @@ export default function RuleSection({ rule, savingsBucketIds }: Props) {
             bucket={bucket}
             isSavings={savingsBucketIds?.has(bucket.id) ?? false}
             index={index}
+            hidden={hidden}
           />
         ))}
       </div>

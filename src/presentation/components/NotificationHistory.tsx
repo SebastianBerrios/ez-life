@@ -15,6 +15,8 @@ import { X, BellOff, PiggyBank, Trophy, Bell, HandCoins, Users, Flame, AlertTria
 const NOTIFICATION_ICONS: Record<NotificationType, LucideIcon> = {
   achievement_unlocked: Trophy,
   budget_over_80: PiggyBank,
+  category_limit_80: PiggyBank,
+  category_limit_100: AlertTriangle,
   goal_completed: Trophy,
   daily_reminder: Bell,
   loan_due_soon: HandCoins,
