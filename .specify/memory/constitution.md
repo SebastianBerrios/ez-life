@@ -1,25 +1,3 @@
-<!--
-Sync Impact Report
-===================
-Version change: 2.0.0 → 2.1.0
-Modified principles:
-  - VI. Idioma (title unchanged). Materially expanded guidance: UI copy MUST now be neutral
-    Latin American Spanish with tuteo (tú) and NO voseo rioplatense. Applies app-wide:
-    components, domain error messages, and the strings that tests assert. Everything else in
-    VI (code/types/commits in English, hand-written copy with no i18n library, specs and this
-    constitution in Spanish) is unchanged. MINOR bump: expanded guidance, no principle removed
-    or redefined incompatibly.
-Added principles: none
-Removed sections: none
-Omitted template sections: [SECTION_2_NAME] and [SECTION_3_NAME] remain omitted, same
-  justification as previous reports (Principle VII, Simplicidad).
-Templates requiring follow-up:
-  - Existing voseo copy (~73 occurrences in ~43 non-test files, ~27 in ~15 test files, incl.
-    domain messages such as validateDistribution.ts and LocalPaymentAccountRepository.ts) is
-    now non-compliant and must be migrated — tracked in feature spec 012.
-Deferred items: none.
--->
-
 # Ez-life Constitution
 
 ## Core Principles
@@ -62,7 +40,7 @@ El copy de UI DEBE estar en español latinoamericano neutro, con tuteo (tú) y S
 aplica a toda la app: textos de componentes, mensajes de error del dominio (`core/use-cases`,
 repositorios) y las cadenas que verifican los tests. Un texto nuevo con voseo es una violación de
 este principio.
-Rationale: la app apunta a usuarios de Perú (v1 solo PEN) y de Latinoamérica en general; el voseo
+Rationale: la app apunta a usuarios de Perú (PEN y USD) y de Latinoamérica en general; el voseo
 rioplatense suena ajeno y se coló por inercia, no por decisión de producto.
 
 ### VII. Simplicidad
@@ -70,8 +48,17 @@ Si una librería aporta menos de 50 líneas de valor, se escribe a mano. Menos d
 problemas.
 
 ### VIII. Dinero como Enteros
-Todos los valores monetarios se almacenan como enteros (céntimos). Nunca floats. v1 opera solo en
-PEN.
+Todos los valores monetarios DEBEN almacenarse como enteros seguros (céntimos/centavos), nunca
+floats. La app soporta `PEN` (`S/`, moneda base por defecto) y `USD` (`US$`). Todo tipo de cambio
+DEBE almacenarse como entero positivo en milésimas (`exchange_rate_milli`, ej. `3750` representa
+`3.750` PEN por 1 USD), nunca como float. Cada movimiento en moneda extranjera DEBE congelar su
+equivalente convertido en moneda base (`base_amount_cents` y `exchange_rate_milli`) al momento de
+guardarse, de modo que futuras actualizaciones del tipo de cambio nunca alteren balances ni
+reportes históricos. La ausencia de campo `currency` en registros existentes DEBE interpretarse
+siempre como `'PEN'` para compatibilidad total con datos previos.
+Rationale: en Perú una proporción importante de ahorros, sueldos freelance, alquileres y tarjetas
+opera en dólares (`USD`) junto a soles (`PEN`); mantener aritmética 100% entera y congelar el tipo
+de cambio por movimiento preserva la exactitud contable y la reproducibilidad offline.
 
 ### IX. Membership Requiere Consentimiento Explícito, Nunca Implícito Por Autenticación
 Todo espacio compartido o multi-usuario (ej. un espacio familiar/de pareja de finanzas) DEBE
@@ -143,4 +130,4 @@ consistentes con este documento y nunca contradecirlo).
 - **Resolución de conflictos**: si esta constitución y una spec existente entran en conflicto, esta
   constitución gana; la spec se corrige.
 
-**Version**: 2.1.0 | **Ratified**: 2026-09-14 | **Last Amended**: 2026-10-22
+**Version**: 3.0.0 | **Ratified**: 2026-09-14 | **Last Amended**: 2026-11-27
