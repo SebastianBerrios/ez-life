@@ -28,7 +28,7 @@ describe('LoginScreen', () => {
     vi.clearAllMocks();
   });
 
-  it('should call signInWithOAuth with google provider when Google button is clicked', async () => {
+  it('should call signInWithOAuth with google provider and /app redirectTo when Google button is clicked', async () => {
     const user = userEvent.setup();
     render(<LoginScreen />);
 
@@ -36,10 +36,13 @@ describe('LoginScreen', () => {
     await user.click(googleButton);
 
     const supabase = getSupabaseBrowserClient();
-    expect(supabase.auth.signInWithOAuth).toHaveBeenCalledWith({ provider: 'google' });
+    expect(supabase.auth.signInWithOAuth).toHaveBeenCalledWith({
+      provider: 'google',
+      options: { redirectTo: expect.stringMatching(/\/app$/) },
+    });
   });
 
-  it('should call signInWithOAuth with github provider when GitHub button is clicked', async () => {
+  it('should call signInWithOAuth with github provider and /app redirectTo when GitHub button is clicked', async () => {
     const user = userEvent.setup();
     render(<LoginScreen />);
 
@@ -47,7 +50,10 @@ describe('LoginScreen', () => {
     await user.click(githubButton);
 
     const supabase = getSupabaseBrowserClient();
-    expect(supabase.auth.signInWithOAuth).toHaveBeenCalledWith({ provider: 'github' });
+    expect(supabase.auth.signInWithOAuth).toHaveBeenCalledWith({
+      provider: 'github',
+      options: { redirectTo: expect.stringMatching(/\/app$/) },
+    });
   });
 
   it('does not call signInWithOAuth and shows a message when offline', async () => {
@@ -84,13 +90,17 @@ describe('LoginScreen', () => {
   });
 });
 
-describe('LoginScreen — layout', () => {
-  it('shows the brand as the page heading and both providers inside a labelled panel', () => {
+describe('LoginScreen — layout and legal links (spec 016)', () => {
+  it('shows the brand as the page heading, both providers, back-to-home link and real legal links', () => {
     render(<LoginScreen />);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('ez·life');
     const panel = screen.getByRole('region', { name: 'Iniciar sesión' });
     expect(panel).toContainElement(screen.getByRole('button', { name: /google/i }));
     expect(panel).toContainElement(screen.getByRole('button', { name: /github/i }));
+
+    expect(screen.getByRole('link', { name: /términos de servicio/i })).toHaveAttribute('href', '/terminos');
+    expect(screen.getByRole('link', { name: /política de privacidad/i })).toHaveAttribute('href', '/privacidad');
+    expect(screen.getAllByRole('link', { name: /volver al inicio/i })[0]).toHaveAttribute('href', '/');
   });
 
   it('announces a sign-in error as an alert', async () => {

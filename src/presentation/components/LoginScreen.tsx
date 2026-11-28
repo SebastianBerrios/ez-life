@@ -1,10 +1,13 @@
 'use client';
 
 import React, { useState } from 'react';
+import Link from 'next/link';
+import { ArrowLeft, Download, ShieldCheck, WifiOff } from 'lucide-react';
 import { getSupabaseBrowserClient } from '../../infrastructure/supabase/client';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/panel';
+import { BrandMark } from '@/components/BrandMark';
 
 // Google brand SVG (official multicolor mark). Third-party brand colors are the one place hex is allowed.
 function GoogleIcon() {
@@ -27,6 +30,24 @@ function GitHubIcon() {
   );
 }
 
+const GUARANTEES = [
+  {
+    icon: WifiOff,
+    title: 'Funciona sin internet',
+    detail: 'Registra gastos, hábitos y tareas aunque estés sin señal; se sincroniza al volver.',
+  },
+  {
+    icon: ShieldCheck,
+    title: 'Privacidad por defecto',
+    detail: 'Sin anuncios ni venta de datos. Espacios compartidos solo con invitación explícita.',
+  },
+  {
+    icon: Download,
+    title: 'Tus datos son tuyos',
+    detail: 'Exporta tu historial en CSV o PDF cuando quieras y borra los datos locales si lo necesitas.',
+  },
+];
+
 export default function LoginScreen() {
   const isOnline = useOnlineStatus();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -40,7 +61,11 @@ export default function LoginScreen() {
     setErrorMessage(null);
     try {
       const supabase = getSupabaseBrowserClient();
-      const { error } = await supabase.auth.signInWithOAuth({ provider });
+      const redirectTo = `${window.location.origin}/app`;
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo },
+      });
       if (error) {
         setErrorMessage(error.message);
       }
@@ -50,37 +75,133 @@ export default function LoginScreen() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
-      <div className="w-full max-w-sm space-y-6">
-        <header className="space-y-2 text-center">
-          <h1 className="font-fredoka text-display-hero-mobile tracking-tight text-foreground">
-            ez<span className="text-primary">·</span>life
-          </h1>
-          <p className="text-sm font-medium text-muted-foreground">Finanzas, hábitos y metas</p>
-          <p className="text-body-lg text-muted-foreground">Tus finanzas, sin complicaciones.</p>
-        </header>
+    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-8 lg:px-8">
+      <div className="grid w-full max-w-4xl items-center gap-8 lg:grid-cols-2 lg:gap-10">
+        {/* Contextual preview & guarantees (visible on desktop; subtle summary on mobile) */}
+        <section aria-label="Qué incluye ez-life" className="hidden flex-col gap-6 lg:flex">
+          <Link
+            href="/"
+            className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+          >
+            <ArrowLeft className="size-4" aria-hidden="true" />
+            Volver al inicio
+          </Link>
 
-        <Panel aria-label="Iniciar sesión" className="gap-3 p-6">
-          <p className="text-center text-xs font-medium text-muted-foreground">Continuar con</p>
+          <div className="space-y-2">
+            <div className="flex items-center gap-2.5">
+              <BrandMark />
+              <span className="font-fredoka text-headline-md text-foreground">
+                ez<span className="text-primary">·</span>life
+              </span>
+            </div>
+            <p className="font-fredoka text-headline-lg leading-tight text-foreground">
+              Tu dinero, tus hábitos y tus metas en calma.
+            </p>
+            <p className="text-body-lg text-muted-foreground">
+              Ordena tu mes con la regla 50/30/20, controla tus cuentas y comparte gastos con tu familia sin hojas de cálculo.
+            </p>
+          </div>
 
-          <Button type="button" variant="outline" size="lg" onClick={() => handleLogin('google')} className="w-full gap-3 text-base">
-            <GoogleIcon />
-            Google
-          </Button>
+          <Panel className="gap-3 p-5" aria-label="Vista de ejemplo del resumen">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-muted-foreground">Vista de ejemplo · Resumen</span>
+              <span className="rounded-full bg-pill-savings px-2.5 py-0.5 text-xs font-semibold text-pill-savings-foreground">
+                50/30/20
+              </span>
+            </div>
+            <p className="font-fredoka text-3xl font-semibold tabular-nums text-foreground">S/ 2,450.00</p>
+            <p className="text-xs text-muted-foreground">Entró S/ 4,200.00 · Salió S/ 1,750.00</p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <span className="rounded-full bg-pill-needs px-3 py-1 text-xs font-semibold text-pill-needs-foreground">
+                Necesidades · 48%
+              </span>
+              <span className="rounded-full bg-pill-wants px-3 py-1 text-xs font-semibold text-pill-wants-foreground">
+                Deseos · 24%
+              </span>
+              <span className="rounded-full bg-pill-savings px-3 py-1 text-xs font-semibold text-pill-savings-foreground">
+                Ahorro · 28%
+              </span>
+            </div>
+          </Panel>
 
-          <Button type="button" variant="outline" size="lg" onClick={() => handleLogin('github')} className="w-full gap-3 text-base">
-            <GitHubIcon />
-            GitHub
-          </Button>
+          <ul className="space-y-3">
+            {GUARANTEES.map(({ icon: Icon, title, detail }) => (
+              <li key={title} className="flex items-start gap-3">
+                <span aria-hidden="true" className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-success">
+                  <Icon className="size-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">{title}</p>
+                  <p className="text-xs text-muted-foreground">{detail}</p>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-          {errorMessage && (
-            <p role="alert" className="text-center text-body-md text-destructive">{errorMessage}</p>
-          )}
-        </Panel>
+        {/* Auth card */}
+        <div className="mx-auto w-full max-w-sm space-y-6">
+          <div className="flex justify-center lg:hidden">
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Volver al inicio
+            </Link>
+          </div>
 
-        <p className="text-center text-body-sm text-muted-foreground">
-          Al continuar, aceptas los términos y la política de privacidad.
-        </p>
+          <header className="space-y-2 text-center">
+            <div className="flex justify-center lg:hidden">
+              <BrandMark className="size-11" />
+            </div>
+            <h1 className="font-fredoka text-display-hero-mobile tracking-tight text-foreground">
+              ez<span className="text-primary">·</span>life
+            </h1>
+            <p className="text-sm font-medium text-muted-foreground">Finanzas, hábitos y metas</p>
+            <p className="text-body-lg text-muted-foreground">Tus finanzas, sin complicaciones.</p>
+          </header>
+
+          <Panel aria-label="Iniciar sesión" className="gap-3 p-6">
+            <p className="text-center text-xs font-medium text-muted-foreground">Continuar con</p>
+
+            <Button type="button" variant="outline" size="lg" onClick={() => handleLogin('google')} className="w-full gap-3 text-base">
+              <GoogleIcon />
+              Google
+            </Button>
+
+            <Button type="button" variant="outline" size="lg" onClick={() => handleLogin('github')} className="w-full gap-3 text-base">
+              <GitHubIcon />
+              GitHub
+            </Button>
+
+            <p className="pt-1 text-center text-xs text-muted-foreground">
+              Sin contraseñas extra. Tu cuenta se guarda en este dispositivo para usarla sin conexión.
+            </p>
+
+            {errorMessage && (
+              <p role="alert" className="text-center text-body-md text-destructive">{errorMessage}</p>
+            )}
+          </Panel>
+
+          <p className="text-center text-body-sm text-muted-foreground">
+            Al continuar, aceptas los{' '}
+            <Link
+              href="/terminos"
+              className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
+            >
+              términos de servicio
+            </Link>{' '}
+            y la{' '}
+            <Link
+              href="/privacidad"
+              className="inline-flex min-h-11 items-center underline underline-offset-4 hover:text-foreground"
+            >
+              política de privacidad
+            </Link>
+            .
+          </p>
+        </div>
       </div>
     </main>
   );

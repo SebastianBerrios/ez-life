@@ -25,19 +25,39 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: "ez-life",
-  description: "Control financiero personal",
-  openGraph: {
+  title: {
+    default: "ez-life · Tus finanzas, hábitos y metas",
+    template: "%s · ez-life",
+  },
+  description: "Controla tus finanzas personales y familiares con la regla 50/30/20, espacio compartido, préstamos, hábitos y metas, incluso sin conexión a internet.",
+  keywords: [
+    "finanzas personales Perú",
+    "control de gastos",
+    "regla 50 30 20",
+    "presupuesto familiar",
+    "app de finanzas offline",
+    "hábitos y metas",
+  ],
+  alternates: {
+    canonical: "/",
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
     title: "ez-life",
-    description: "Control financiero personal",
+  },
+  openGraph: {
+    title: "ez-life · Tus finanzas, sin complicaciones",
+    description: "Regla 50/30/20, cuentas, espacio compartido familiar, préstamos, hábitos y metas — 100% offline-first.",
     siteName: "ez-life",
-    locale: "es",
+    locale: "es_PE",
     type: "website",
+    url: "/",
   },
   twitter: {
     card: "summary_large_image",
-    title: "ez-life",
-    description: "Control financiero personal",
+    title: "ez-life · Tus finanzas, sin complicaciones",
+    description: "Regla 50/30/20, cuentas, espacio compartido familiar, préstamos, hábitos y metas — 100% offline-first.",
   },
 };
 
