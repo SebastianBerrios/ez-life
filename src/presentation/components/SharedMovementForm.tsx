@@ -109,7 +109,7 @@ export default function SharedMovementForm({ spaceId, currentUserId, members, in
   return (
     <div className="w-full">
       <p className="text-xs font-medium text-muted-foreground">Espacio compartido</p>
-      <h2 className="mb-4 font-fredoka text-headline-md text-foreground">Nuevo movimiento compartido</h2>
+      <h2 className="mb-4 font-heading text-headline-md text-foreground">Nuevo movimiento compartido</h2>
       <form onSubmit={handleSubmit} data-testid="shared-movement-form" className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="movementType">Tipo</Label>

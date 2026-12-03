@@ -3,8 +3,8 @@
 import * as React from "react";
 import { ThemeProvider as NextThemesProvider, useTheme, type ThemeProviderProps } from "next-themes";
 
-const LIGHT_THEME_COLOR = "#FBF5EA";
-const DARK_THEME_COLOR = "#241A2B";
+const LIGHT_THEME_COLOR = "#F8FAF8";
+const DARK_THEME_COLOR = "#101512";
 
 function ThemeColorSync() {
   const { resolvedTheme } = useTheme();

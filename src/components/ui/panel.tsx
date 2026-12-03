@@ -1,7 +1,7 @@
 import * as React from "react"
 import { cn } from "@/lib/utils"
 
-/** Warm card panel: 28px radius, plum-tinted shadow, no hard divider lines. */
+/** Clean minimalist card panel: 20px radius, hairline border, subtle elevation. */
 const Panel = React.forwardRef<HTMLElement, React.ComponentProps<"section">>(
   function Panel({ className, ...props }, ref) {
     return (
@@ -9,7 +9,7 @@ const Panel = React.forwardRef<HTMLElement, React.ComponentProps<"section">>(
         ref={ref}
         data-slot="panel"
         className={cn(
-          "flex flex-col rounded-card bg-card text-card-foreground shadow-card",
+          "flex flex-col rounded-card border border-border/80 bg-card text-card-foreground shadow-card dark:border-border",
           className
         )}
         {...props}
@@ -51,7 +51,7 @@ function PanelHeader({
           </span>
         )}
         {title !== undefined && (
-          <Title className="font-fredoka text-headline-md text-foreground">{title}</Title>
+          <Title className="font-heading text-headline-md text-foreground">{title}</Title>
         )}
         {children}
       </div>

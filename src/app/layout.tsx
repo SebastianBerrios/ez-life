@@ -3,16 +3,10 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { cn } from "@/lib/utils";
 import { ThemeProvider } from "@/components/theme-provider";
+import { MotionProvider } from "@/components/motion/MotionProvider";
 import { OfflineRegistration } from '@/components/offline-registration';
 
-// Fredoka (variable, self-hosted OFL) for figures and titles; Figtree (variable, self-hosted OFL) for body copy.
-const fredoka = localFont({
-  src: "./fonts/Fredoka-Variable.woff2",
-  variable: "--font-fredoka",
-  weight: "300 700",
-  display: "swap",
-});
-
+// Figtree (variable, self-hosted OFL) unified across headings, figures and body copy.
 const figtree = localFont({
   src: "./fonts/Figtree-Variable.woff2",
   variable: "--font-figtree",
@@ -62,14 +56,14 @@ export const metadata: Metadata = {
 };
 
 // `viewportFit: "cover"` makes `env(safe-area-inset-bottom)` real on notched devices.
-// Theme colors match warm cream (light) and deep plum (dark).
+// Theme colors match mineral white (light) and forest graphite (dark).
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#FBF5EA" },
-    { media: "(prefers-color-scheme: dark)", color: "#241A2B" },
+    { media: "(prefers-color-scheme: light)", color: "#F8FAF8" },
+    { media: "(prefers-color-scheme: dark)", color: "#101512" },
   ],
 };
 
@@ -82,9 +76,9 @@ export default function RootLayout({
     <html
       lang="es"
       suppressHydrationWarning
-      className={cn("font-sans", fredoka.variable, figtree.variable)}
+      className={cn("font-sans", figtree.variable)}
     >
-      <body className={cn("antialiased min-h-screen bg-background font-sans", fredoka.variable, figtree.variable)}>
+      <body className={cn("antialiased min-h-screen bg-background font-sans", figtree.variable)}>
         <OfflineRegistration />
         <ThemeProvider
           attribute="class"
@@ -92,7 +86,9 @@ export default function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          {children}
+          <MotionProvider>
+            {children}
+          </MotionProvider>
         </ThemeProvider>
       </body>
     </html>

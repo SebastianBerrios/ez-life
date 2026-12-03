@@ -25,7 +25,7 @@ export default function FinancesHeader({ online, exportDisabled, exporting, expo
     <header className="flex flex-col gap-2" data-testid="finances-header">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2.5">
-          <h2 className="font-fredoka text-headline-lg-mobile md:text-headline-lg text-foreground">
+          <h2 className="font-heading text-headline-lg-mobile md:text-headline-lg text-foreground">
             Finanzas
           </h2>
           <Badge variant={online ? 'positive' : 'warning'} data-testid="connection-badge">

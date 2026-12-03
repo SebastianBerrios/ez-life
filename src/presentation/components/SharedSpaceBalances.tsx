@@ -77,7 +77,7 @@ export default function SharedSpaceBalances({ spaceId, currentUserId, refreshKey
           </div>
           <p
             className={cn(
-              'font-fredoka text-headline-lg-mobile md:text-headline-lg',
+              'font-heading text-headline-lg-mobile md:text-headline-lg',
               summary.tone === 'positive'
                 ? 'text-success'
                 : summary.tone === 'negative'
@@ -115,7 +115,7 @@ export default function SharedSpaceBalances({ spaceId, currentUserId, refreshKey
 
       {movements.length > 0 && (
         <Panel aria-label="Movimientos compartidos" data-testid="shared-movements-list" className="gap-3 p-5">
-          <h3 className="font-fredoka text-headline-sm text-foreground">Movimientos compartidos</h3>
+          <h3 className="font-heading text-headline-sm text-foreground">Movimientos compartidos</h3>
           <ul className="flex flex-col gap-2">
             {movements.map((m) => {
               const splitPhrase = formatSharedMovementSplit(m, currentUserId, memberNames);

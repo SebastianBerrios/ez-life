@@ -35,7 +35,7 @@ export default function SharedSpaceJoin({ onComplete, onCancel }: Props) {
 
   return (
     <div className="w-full">
-      <h2 className="mb-4 font-fredoka text-headline-md text-foreground">Unirme a un espacio</h2>
+      <h2 className="mb-4 font-heading text-headline-md text-foreground">Unirme a un espacio</h2>
       <form onSubmit={handleSubmit} data-testid="shared-space-join-form" className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="inviteCode">Código de invitación</Label>
@@ -44,7 +44,7 @@ export default function SharedSpaceJoin({ onComplete, onCancel }: Props) {
             id="inviteCode"
             required
             placeholder="Ej. ABC12345"
-            className="font-fredoka tracking-widest"
+            className="font-heading tracking-widest"
             autoComplete="off"
             value={code}
             onChange={(e) => {

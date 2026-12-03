@@ -159,7 +159,7 @@ export default function GuidedTour({ active, step, onNext, onSkip, onFinish }: P
       >
         <div className="space-y-1.5">
           <p className="text-xs font-medium text-muted-foreground">{`Paso ${step} de 4`}</p>
-          <h2 id="guided-tour-title" className="font-fredoka text-xl font-semibold text-foreground">
+          <h2 id="guided-tour-title" className="font-heading text-xl font-semibold text-foreground">
             {config.title}
           </h2>
           <p id="guided-tour-body" className="text-sm text-muted-foreground">

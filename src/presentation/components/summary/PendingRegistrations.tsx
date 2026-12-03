@@ -44,7 +44,7 @@ export default function PendingRegistrations({ items, hidden = false, skippingKe
   return (
     <Panel aria-label="Por registrar" className="gap-3 p-5" data-testid="pending-registrations">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-fredoka text-lg font-semibold text-foreground">Por registrar</h2>
+        <h2 className="font-heading text-lg font-semibold text-foreground">Por registrar</h2>
         {ordered.length > 0 && (
           <span className="text-sm text-muted-foreground">{ordered.length}</span>
         )}

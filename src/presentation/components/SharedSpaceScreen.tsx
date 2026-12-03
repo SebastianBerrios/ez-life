@@ -98,7 +98,7 @@ export default function SharedSpaceScreen({ userId, onCreate, onJoin, onAddMovem
             <div key={space.id} className="space-y-2">
               <Panel>
                 <PanelBody className="pt-4">
-                  <h4 className="font-fredoka text-headline-sm text-foreground">{space.name}</h4>
+                  <h4 className="font-heading text-headline-sm text-foreground">{space.name}</h4>
                   <p className="text-body-sm text-muted-foreground">Saldo congelado — ya no eres miembro de este espacio.</p>
                 </PanelBody>
               </Panel>

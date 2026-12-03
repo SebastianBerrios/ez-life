@@ -35,7 +35,7 @@ export default function PersonalProgress({ userId, compact = false, onOpen }: { 
           <Award className="size-5" aria-hidden="true" />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block font-fredoka text-headline-sm text-foreground">Mi progreso</span>
+          <span className="block font-heading text-headline-sm text-foreground">Mi progreso</span>
           <span className="block text-sm text-muted-foreground">{earned} de 6 logros</span>
         </span>
         <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -47,7 +47,7 @@ export default function PersonalProgress({ userId, compact = false, onOpen }: { 
     <section aria-label="Mi progreso" className="space-y-4">
       <Panel className="gap-1.5 p-5" data-testid="progress-hero">
         <p className="text-sm font-medium text-muted-foreground">Mi progreso</p>
-        <h2 className="font-fredoka text-display-hero-mobile text-foreground">
+        <h2 className="font-heading text-display-hero-mobile text-foreground">
           {earned} de 6 logros
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -77,7 +77,7 @@ export default function PersonalProgress({ userId, compact = false, onOpen }: { 
                 </span>
                 <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="font-fredoka text-headline-sm text-foreground">{copy.title}</h3>
+                    <h3 className="font-heading text-headline-sm text-foreground">{copy.title}</h3>
                     <span
                       className={cn(
                         'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold',

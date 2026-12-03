@@ -32,7 +32,7 @@ export default function TodayFocusCard({ view, isBusy, onCompleteHabit, onComple
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <Sparkles className="size-5 text-primary" aria-hidden="true" />
-          <h3 id="today-focus-title" className="font-fredoka text-headline-md text-foreground">
+          <h3 id="today-focus-title" className="font-heading text-headline-md text-foreground">
             Foco de Hoy
           </h3>
         </div>

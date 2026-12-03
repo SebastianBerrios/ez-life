@@ -11,130 +11,132 @@
 }
 
 /*
- * ez-life warm visual language tokens (spec 013 FR-039..FR-044).
+ * ez-life Botanical Sage & Mineral Slate tokens (spec 022).
  * HSL triplets (no alpha) so tailwind.config.ts consumes them as
- * `hsl(var(--x) / <alpha-value>)`. Contrast verified by src/tokens.contrast.test.ts (SC-007).
+ * `hsl(var(--x) / <alpha-value>)`. Contrast verified by src/tokens.contrast.test.ts.
  */
 @layer base {
-  /* Light theme: warm cream canvas, deep plum ink, pastel green accent */
+  /* Light theme: clean mineral white canvas, deep forest ink, pastel sage green accent */
   :root {
     color-scheme: light;
 
-    --background: 38.8 68% 95.1%; /* #FBF5EA */
-    --foreground: 278 27.8% 21.2%; /* #3A2745 */
+    --background: 140 16% 97.5%; /* #F8FAF8 */
+    --foreground: 152 22% 11%; /* #16221C */
 
     --card: 0 0% 100%; /* #FFFFFF */
-    --card-foreground: 278 27.8% 21.2%; /* #3A2745 */
+    --card-foreground: 152 22% 11%; /* #16221C */
 
     --popover: 0 0% 100%; /* #FFFFFF */
-    --popover-foreground: 278 27.8% 21.2%; /* #3A2745 */
+    --popover-foreground: 152 22% 11%; /* #16221C */
 
-    --surface-2: 41.5 50% 90.2%; /* #F3EBD9 */
-    --surface-3: 40 42.9% 85.9%; /* #EAE0CC */
+    --surface-2: 144 16% 93.8%; /* #ECF2EE */
+    --surface-3: 144 14% 89.2%; /* #E0E8E3 */
 
-    /* Pastel green accent with deep plum ink (AA >= 9:1) */
-    --primary: 139.7 42.3% 68.8%; /* #8ED1A4 */
-    --primary-hover: 140.5 40.9% 62.7%; /* #7AC694 */
-    --primary-foreground: 277.5 30.8% 15.3%; /* #2A1B33 */
+    /* Pastel sage green accent with deep forest ink (AA >= 8.6:1) */
+    --primary: 148 44% 66%; /* #82CEA6 */
+    --primary-hover: 148 44% 59%; /* #69C392 */
+    --primary-foreground: 154 32% 11%; /* #13251D */
+    --primary-ink: 152 54% 28%; /* #206E48 */
 
-    --secondary: 41.5 50% 90.2%; /* #F3EBD9 */
-    --secondary-foreground: 278 27.8% 21.2%; /* #3A2745 */
+    --secondary: 144 16% 93.8%; /* #ECF2EE */
+    --secondary-foreground: 152 22% 11%; /* #16221C */
 
-    --muted: 39 45% 88.6%; /* #EFE6D5 */
-    --muted-foreground: 278 15.8% 37.3%; /* #63506E */
+    --muted: 144 14% 92.5%; /* #E9EFEA */
+    --muted-foreground: 152 10% 37%; /* #55685E */
 
-    --accent: 39 45% 88.6%; /* #EFE6D5 */
-    --accent-foreground: 278 27.8% 21.2%; /* #3A2745 */
+    --accent: 146 32% 91%; /* #E1F0E7 */
+    --accent-foreground: 152 24% 14%; /* #1B2C24 */
 
-    --destructive: 342.1 67.4% 42%; /* #B4234E */
+    --destructive: 350 62% 45%; /* #BA2B43 */
     --destructive-foreground: 0 0% 100%; /* #FFFFFF */
-    --expense: 342.1 67.4% 42%; /* #B4234E */
+    --expense: 350 62% 45%; /* #BA2B43 */
 
-    --success: 149.6 56.2% 26.9%; /* #1E6B44 */
+    --success: 152 54% 28%; /* #206E48 */
 
-    --warning: 29.8 89.4% 29.6%; /* #8F4B08 */
+    --warning: 32 82% 32%; /* #94540E */
     --warning-foreground: 0 0% 100%; /* #FFFFFF */
 
-    --subtle: 275.6 11.4% 46.9%; /* #7A6A85 */
+    --subtle: 150 8% 46%; /* #6C7E75 */
 
-    /* 50/30/20 semantic pills (light) */
-    --pill-needs: 211 76% 92.4%; /* #DDEBFA */
-    --pill-needs-foreground: 210 47.5% 23.1%; /* #1F3B57 */
-    --pill-wants: 330 63.2% 92.5%; /* #F8E0EC */
-    --pill-wants-foreground: 325.3 46.3% 24.1%; /* #5A2142 */
-    --pill-savings: 139.1 45.8% 90.6%; /* #DCF2E3 */
-    --pill-savings-foreground: 147.3 42.3% 20.4%; /* #1E4A32 */
+    /* 50/30/20 semantic pills (light pastel) */
+    --pill-needs: 206 72% 93%; /* #E1EFFA */
+    --pill-needs-foreground: 208 48% 24%; /* #20405A */
+    --pill-wants: 24 78% 92%; /* #FBE9DC */
+    --pill-wants-foreground: 20 48% 24%; /* #5B3220 */
+    --pill-savings: 148 48% 90%; /* #DAF1E4 */
+    --pill-savings-foreground: 152 46% 21%; /* #1D4E35 */
 
-    --border: 40.6 39.5% 85.1%; /* #E8DEC9 */
-    --border-strong: 36.7 30.5% 76.1%; /* #D4C6B0 */
-    --input: 38.2 34.4% 81%; /* #DFD3BE */
-    --ring: 145.1 47.5% 38.8%; /* #34925B */
+    --border: 146 14% 87.5%; /* #DAE3DD */
+    --border-strong: 148 12% 78%; /* #C1CEC6 */
+    --input: 146 14% 84%; /* #D1DCD5 */
+    --ring: 150 48% 40%; /* #359765 */
 
-    --shadow-card: 0 6px 24px -8px hsl(278 27.8% 21.2% / 0.12);
-    --shadow-dialog: 0 20px 40px -12px hsl(278 27.8% 21.2% / 0.25);
+    --shadow-card: 0 1px 2px 0 hsl(152 24% 12% / 0.04), 0 8px 24px -12px hsl(152 24% 12% / 0.08);
+    --shadow-dialog: 0 24px 48px -16px hsl(152 28% 10% / 0.18);
 
-    /* 28px cards, softer nested radii */
-    --radius: 1.75rem;
-    --radius-sm: 0.75rem;
-    --radius-md: 1rem;
-    --radius-lg: 1.25rem;
+    /* Crisp minimalist 20px cards and softer nested radii */
+    --radius: 1.25rem;
+    --radius-sm: 0.625rem;
+    --radius-md: 0.875rem;
+    --radius-lg: 1.125rem;
   }
 
-  /* Dark theme: deep plum canvas, warm cream ink, soft pastel green accent */
+  /* Dark theme: deep forest graphite canvas, mineral white ink, luminous pastel mint */
   .dark {
     color-scheme: dark;
 
-    --background: 275.3 24.6% 13.5%; /* #241A2B */
-    --foreground: 34.7 51.4% 92.7%; /* #F6EEE3 */
+    --background: 150 13% 7.2%; /* #101512 */
+    --foreground: 140 16% 94%; /* #EDF3EE */
 
-    --card: 274.3 23.1% 17.8%; /* #2F2338 */
-    --card-foreground: 34.7 51.4% 92.7%; /* #F6EEE3 */
+    --card: 150 12% 10.6%; /* #181E1B */
+    --card-foreground: 140 16% 94%; /* #EDF3EE */
 
-    --popover: 272.5 22.2% 21.2%; /* #372A42 */
-    --popover-foreground: 34.7 51.4% 92.7%; /* #F6EEE3 */
+    --popover: 150 12% 13.2%; /* #1D2621 */
+    --popover-foreground: 140 16% 94%; /* #EDF3EE */
 
-    --surface-2: 272.5 21.8% 21.6%; /* #382B43 */
-    --surface-3: 272.1 21.2% 25.9%; /* #433450 */
+    --surface-2: 150 11% 14.5%; /* #202924 */
+    --surface-3: 150 11% 18.8%; /* #2A352F */
 
-    --primary: 140.3 47.4% 73.1%; /* #9ADBB0 */
-    --primary-hover: 140 50% 78.4%; /* #ADE3BF */
-    --primary-foreground: 275.3 24.6% 13.5%; /* #241A2B */
+    --primary: 148 48% 72%; /* #95DAB5 */
+    --primary-hover: 148 52% 78%; /* #A9E4C3 */
+    --primary-foreground: 154 28% 9.5%; /* #111F18 */
+    --primary-ink: 148 48% 72%; /* #95DAB5 */
 
-    --secondary: 272.5 21.8% 21.6%; /* #382B43 */
-    --secondary-foreground: 34.7 51.4% 92.7%; /* #F6EEE3 */
+    --secondary: 150 11% 14.5%; /* #202924 */
+    --secondary-foreground: 140 16% 94%; /* #EDF3EE */
 
-    --muted: 272.3 21.3% 23.5%; /* #3D2F49 */
-    --muted-foreground: 275.5 22.4% 80.4%; /* #CFC2D8 */
+    --muted: 150 10% 16%; /* #242E28 */
+    --muted-foreground: 146 10% 68%; /* #A5B5AC */
 
-    --accent: 272.1 21.2% 25.9%; /* #433450 */
-    --accent-foreground: 34.7 51.4% 92.7%; /* #F6EEE3 */
+    --accent: 150 14% 19%; /* #2A3730 */
+    --accent-foreground: 140 16% 94%; /* #EDF3EE */
 
-    --destructive: 345.3 87% 76.1%; /* #F78DA7 */
-    --destructive-foreground: 275.3 24.6% 13.5%; /* #241A2B */
-    --expense: 345.3 87% 76.1%; /* #F78DA7 */
+    --destructive: 350 78% 74%; /* #F1889A */
+    --destructive-foreground: 154 28% 9.5%; /* #111F18 */
+    --expense: 350 78% 74%; /* #F1889A */
 
-    --success: 140.3 47.4% 73.1%; /* #9ADBB0 */
+    --success: 148 48% 72%; /* #95DAB5 */
 
-    --warning: 37.8 87.6% 69%; /* #F5C26B */
-    --warning-foreground: 275.3 24.6% 13.5%; /* #241A2B */
+    --warning: 38 82% 70%; /* #F1C574 */
+    --warning-foreground: 154 28% 9.5%; /* #111F18 */
 
-    --subtle: 271.9 14.9% 55.7%; /* #8F7E9E */
+    --subtle: 148 8% 52%; /* #7B8E83 */
 
-    /* 50/30/20 semantic pills (dark) */
-    --pill-needs: 211.3 42.6% 21.2%; /* #1F354D */
-    --pill-needs-foreground: 210.7 85.4% 91%; /* #D3E7FC */
-    --pill-wants: 324.6 35.8% 21.4%; /* #4A233A */
-    --pill-wants-foreground: 330 75% 92.2%; /* #FADCEB */
-    --pill-savings: 146.2 35.6% 17.6%; /* #1D3D2B */
-    --pill-savings-foreground: 140.7 52.7% 89.2%; /* #D5F2DF */
+    /* 50/30/20 semantic pills (dark pastel) */
+    --pill-needs: 208 38% 18%; /* #1D3140 */
+    --pill-needs-foreground: 206 82% 88%; /* #C9E4FA */
+    --pill-wants: 22 36% 19%; /* #422B1F */
+    --pill-wants-foreground: 26 84% 88%; /* #FADCC7 */
+    --pill-savings: 150 34% 16%; /* #1B3728 */
+    --pill-savings-foreground: 148 56% 87%; /* #C9F0DB */
 
-    --border: 272.3 19.7% 25.9%; /* #43354F */
-    --border-strong: 271.9 18% 34.9%; /* #5A4969 */
-    --input: 272.3 19.7% 25.9%; /* #43354F */
-    --ring: 140.3 47.4% 73.1%; /* #9ADBB0 */
+    --border: 150 12% 18.5%; /* #29352E */
+    --border-strong: 150 12% 27%; /* #3C4D43 */
+    --input: 150 12% 20%; /* #2D3A32 */
+    --ring: 148 48% 72%; /* #95DAB5 */
 
-    --shadow-card: 0 6px 24px -8px hsl(275 40% 5% / 0.45);
-    --shadow-dialog: 0 20px 40px -10px hsl(275 40% 4% / 0.7);
+    --shadow-card: 0 1px 0 0 hsl(148 30% 90% / 0.04) inset, 0 10px 28px -12px hsl(150 40% 2% / 0.55);
+    --shadow-dialog: 0 1px 0 0 hsl(148 30% 90% / 0.06) inset, 0 24px 56px -12px hsl(150 40% 2% / 0.78);
   }
 
   * {
@@ -154,8 +156,34 @@
 @layer components {
   .text-metric-num-lg,
   .text-metric-num-md {
-    font-family: theme("fontFamily.fredoka");
+    font-family: theme("fontFamily.heading");
     font-variant-numeric: tabular-nums;
+  }
+
+  .skeleton-shimmer {
+    position: relative;
+    overflow: hidden;
+    background-color: hsl(var(--surface-2));
+  }
+
+  .skeleton-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      hsl(var(--surface-3) / 0.75) 50%,
+      transparent 100%
+    );
+    animation: skeleton-shimmer 1.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+}
+
+@keyframes skeleton-shimmer {
+  100% {
+    transform: translateX(100%);
   }
 }
 
@@ -170,10 +198,11 @@
 /* Native <progress> used by PersonalProgress: pill track, primary fill */
 .personal-progress { appearance: none; border: 0; border-radius: 9999px; overflow: hidden; background: hsl(var(--surface-3)); }
 .personal-progress::-webkit-progress-bar { background: hsl(var(--surface-3)); }
-.personal-progress::-webkit-progress-value { background: hsl(var(--primary)); transition: width 300ms ease-out; }
+.personal-progress::-webkit-progress-value { background: hsl(var(--primary)); transition: width 350ms cubic-bezier(0.22, 1, 0.36, 1); }
 .personal-progress::-moz-progress-bar { background: hsl(var(--primary)); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  .skeleton-shimmer::after { animation: none !important; display: none; }
 }
 
 /* Element revealed by a ⌘K navigation (see useRevealTarget): a static ring, no animation, so it is motion-safe. */

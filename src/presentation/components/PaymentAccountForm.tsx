@@ -125,7 +125,7 @@ export default function PaymentAccountForm({ userId, existing, onSaved, onCancel
 
   return (
     <div className="w-full">
-      {title && <h2 className="mb-4 font-fredoka text-headline-sm text-foreground">{title}</h2>}
+      {title && <h2 className="mb-4 font-heading text-headline-sm text-foreground">{title}</h2>}
       <form onSubmit={handleSubmit} data-testid="payment-account-form" className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="account-name">Nombre de la cuenta</Label>

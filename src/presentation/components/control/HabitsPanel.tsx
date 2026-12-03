@@ -73,7 +73,7 @@ function HabitRow({ card, isBusy, onComplete, onEdit, onDelete }: { card: HabitC
           <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
             <span className="text-label-xs text-muted-foreground">{card.scheduleText}</span>
             {chip && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-surface-3 px-1.5 py-0.5 text-label-xs text-primary">
+              <span className="inline-flex shrink-0 items-center gap-1 rounded-sm bg-surface-3 px-1.5 py-0.5 text-label-xs text-primary-ink">
                 <Flame className="size-3" aria-hidden="true" />
                 {chip}
               </span>
@@ -84,7 +84,7 @@ function HabitRow({ card, isBusy, onComplete, onEdit, onDelete }: { card: HabitC
       </div>
       <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pl-14">
         <SevenDayBar card={card} />
-        <span className={cn('text-label-xs', card.doneToday ? 'text-primary' : 'text-muted-foreground')}>
+        <span className={cn('text-label-xs', card.doneToday ? 'text-primary-ink' : 'text-muted-foreground')}>
           {STATUS_TEXT[card.status]}
           {card.tokensAvailable > 0 && <span className="ml-2 text-muted-foreground">· Comodines {card.tokensAvailable}</span>}
         </span>
@@ -124,7 +124,7 @@ export default function HabitsPanel({ cards, adherence, isBusy, onComplete, onNe
         {adherence !== null && (
           <p className="flex items-center justify-between rounded-lg bg-surface-2 px-3 py-2.5 text-label-xs text-muted-foreground" data-testid="adherence">
             <span>Tasa de adherencia (30 días)</span>
-            <span className="text-body-md font-medium tabular-nums text-primary">{adherence}%</span>
+            <span className="text-body-md font-medium tabular-nums text-primary-ink">{adherence}%</span>
           </p>
         )}
       </PanelBody>

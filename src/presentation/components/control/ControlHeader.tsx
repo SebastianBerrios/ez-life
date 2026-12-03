@@ -80,10 +80,10 @@ export default function ControlHeader({ view }: { view: ControlView }) {
     <Panel aria-label="Avance de hoy" className="gap-4 p-5" data-testid="control-header">
       <div className="flex items-center justify-between gap-4">
         <div className="min-w-0 space-y-1">
-          <h2 className="font-fredoka text-headline-lg-mobile md:text-headline-lg text-foreground">
+          <h2 className="font-heading text-headline-lg-mobile md:text-headline-lg text-foreground">
             Control y hábitos
           </h2>
-          <p className="font-fredoka text-display-hero-mobile tabular-nums text-foreground" data-testid="daily-score">
+          <p className="font-heading text-display-hero-mobile tabular-nums text-foreground" data-testid="daily-score">
             {score.pct === null ? '—' : `${score.pct}%`}
           </p>
           <p className="text-sm text-muted-foreground" data-testid="score-sentence">
@@ -91,7 +91,7 @@ export default function ControlHeader({ view }: { view: ControlView }) {
           </p>
         </div>
         <RingProgress value={score.pct ?? 0} size={76} strokeWidth={7} aria-label="Puntaje diario">
-          <span className="font-fredoka text-sm font-semibold tabular-nums text-foreground">
+          <span className="font-heading text-sm font-semibold tabular-nums text-foreground">
             {score.pct === null ? '—' : `${score.pct}%`}
           </span>
         </RingProgress>

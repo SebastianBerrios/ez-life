@@ -1,7 +1,9 @@
 "use client"
 
 import * as React from "react"
+import { m } from "motion/react"
 import { cn } from "@/lib/utils"
+import { SPRING_SNAPPY } from "@/components/motion/presets"
 
 export interface SwitchProps
   extends Omit<React.ComponentProps<"button">, "onChange" | "role" | "type"> {
@@ -10,8 +12,8 @@ export interface SwitchProps
 }
 
 /**
- * Accessible toggle. The button is the 44px hit area; the visible track is smaller.
- * Space/Enter toggle through the native button click.
+ * Accessible toggle with spring-animated thumb. The button is the 44px hit area;
+ * the visible track is smaller. Space/Enter toggle through the native button click.
  */
 const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(function Switch(
   { checked, onCheckedChange, className, disabled, onClick, ...props },
@@ -39,18 +41,20 @@ const Switch = React.forwardRef<HTMLButtonElement, SwitchProps>(function Switch(
       <span
         aria-hidden="true"
         className={cn(
-          "relative inline-flex h-6 w-10 items-center rounded-full border transition-colors",
+          "relative inline-flex h-6 w-10 items-center rounded-full border p-0.5 transition-colors duration-200",
           checked
-            ? "border-primary bg-primary"
-            : "border-border-strong bg-surface-3"
+            ? "justify-end border-primary bg-primary"
+            : "justify-start border-border-strong bg-surface-3"
         )}
       >
-        <span
+        <m.span
+          layout
+          transition={SPRING_SNAPPY}
           className={cn(
-            "absolute left-0.5 size-4 rounded-full transition-transform duration-150",
+            "size-4 rounded-full shadow-xs transition-colors",
             checked
-              ? "translate-x-4 bg-primary-foreground"
-              : "translate-x-0 bg-muted-foreground"
+              ? "bg-primary-foreground"
+              : "bg-muted-foreground"
           )}
         />
       </span>

@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { Panel } from '@/components/ui/panel';
+import { AnimatedMoney } from '@/components/motion/AnimatedMoney';
 import { formatMoney } from '../../../core/use-cases/formatMoney';
 import type { MonthBalance } from '../../../core/domain/models/types';
 import { HideAmountsToggle, SUMMARY_MASKED_AMOUNT } from './HideAmountsToggle';
@@ -23,25 +24,29 @@ export default function BalanceHero({ balance, hidden, onToggleHidden }: Props) 
   return (
     <Panel
       aria-label="Balance del mes"
-      className="gap-3 p-6"
+      className="relative gap-3 overflow-hidden p-6"
       data-tour="balance"
       data-testid="balance-hero"
     >
-      <div className="flex items-center justify-between gap-2">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-14 -right-14 size-44 rounded-full bg-primary/10 blur-2xl dark:bg-primary/15"
+      />
+      <div className="relative flex items-center justify-between gap-2">
         <span className="text-sm font-medium text-muted-foreground">Balance del mes</span>
         <HideAmountsToggle hidden={hidden} onToggle={onToggleHidden} className="-my-2 -mr-2" />
       </div>
 
-      <div aria-live="polite" data-testid="balance-amount" className="font-fredoka text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
-        {money(balance.balance)}
+      <div aria-live="polite" data-testid="balance-amount" className="relative font-heading text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+        <AnimatedMoney cents={balance.balance} hidden={hidden} maskedText={SUMMARY_MASKED_AMOUNT} />
       </div>
 
-      <p className="text-sm text-muted-foreground" data-testid="balance-flows">
+      <p className="relative text-sm text-muted-foreground" data-testid="balance-flows">
         {`Entró ${money(balance.entro)} · Salió ${money(balance.salio)}`}
       </p>
 
       {extraLines.length > 0 && (
-        <div className="flex flex-col gap-1 text-sm text-muted-foreground" data-testid="balance-extras">
+        <div className="relative flex flex-col gap-1 text-sm text-muted-foreground" data-testid="balance-extras">
           {extraLines.map((line, index) => (
             <p key={index}>{line}</p>
           ))}
@@ -49,7 +54,7 @@ export default function BalanceHero({ balance, hidden, onToggleHidden }: Props) 
       )}
 
       {balance.balance < 0 && (
-        <p className="text-sm text-muted-foreground" data-testid="balance-negative-note">
+        <p className="relative text-sm text-muted-foreground" data-testid="balance-negative-note">
           Gastaste más de lo que tenías este mes
         </p>
       )}

@@ -50,7 +50,7 @@ export default function AccountsAndDebts({
     >
       <Panel aria-label="Cuentas" className="gap-3 p-5" data-testid="summary-accounts">
         <div className="flex items-center justify-between gap-2">
-          <h2 className="font-fredoka text-lg font-semibold text-foreground">Cuentas</h2>
+          <h2 className="font-heading text-lg font-semibold text-foreground">Cuentas</h2>
           {onTransfer && totalAccountsCount >= 2 && (
             <Button
               type="button"
@@ -77,7 +77,7 @@ export default function AccountsAndDebts({
                   <p className="truncate text-sm font-medium text-foreground">{account.name}</p>
                   <p className="text-xs text-muted-foreground">{ACCOUNT_KIND_LABELS[account.kind]}</p>
                 </div>
-                <span className="shrink-0 font-fredoka text-base font-semibold text-foreground">
+                <span className="shrink-0 font-heading text-base font-semibold text-foreground">
                   {money(account.balanceCents, account.currency)}
                 </span>
               </li>
@@ -87,7 +87,7 @@ export default function AccountsAndDebts({
       </Panel>
 
       <Panel aria-label="Deudas" className="gap-3 p-5" data-testid="summary-debts">
-        <h2 className="font-fredoka text-lg font-semibold text-foreground">Deudas</h2>
+        <h2 className="font-heading text-lg font-semibold text-foreground">Deudas</h2>
         {!hasDebts ? (
           <p className="text-sm text-muted-foreground">
             No tienes tarjetas ni préstamos. Si los tienes, agrégalos para ver cuánto debes.
@@ -164,7 +164,7 @@ export default function AccountsAndDebts({
                     </p>
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="font-fredoka text-base font-semibold text-foreground">
+                    <span className="font-heading text-base font-semibold text-foreground">
                       {money(loan.remainingBalanceCents)}
                     </span>
                     {onOpenDebt && <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />}
@@ -205,7 +205,7 @@ export default function AccountsAndDebts({
                     {paidLine && <p className="text-xs text-muted-foreground">{paidLine}</p>}
                   </div>
                   <div className="flex shrink-0 items-center gap-1.5">
-                    <span className="font-fredoka text-base font-semibold text-foreground">
+                    <span className="font-heading text-base font-semibold text-foreground">
                       {`Debes ${money(debt.remainingBalanceCents)}`}
                     </span>
                     {onOpenDebt && <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />}

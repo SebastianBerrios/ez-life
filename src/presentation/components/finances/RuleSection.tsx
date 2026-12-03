@@ -120,7 +120,7 @@ function BucketCard({ bucket, isSavings, index, hidden = false }: BucketCardProp
         </span>
       </div>
 
-      <p className="font-fredoka text-headline-sm text-foreground">{phrase}</p>
+      <p className="font-heading text-headline-sm text-foreground">{phrase}</p>
 
       <Progress
         value={progressValue}
@@ -199,7 +199,7 @@ export default function RuleSection({ rule, savingsBucketIds, loading = false, h
         </div>
         {rule.spentPercentOfBase !== null ? (
           <>
-            <p className="font-fredoka text-display-hero-mobile md:text-display-hero tabular-nums text-foreground">
+            <p className="font-heading text-display-hero-mobile md:text-display-hero tabular-nums text-foreground">
               {rule.spentPercentOfBase}%
             </p>
             <p className="text-sm text-muted-foreground">
@@ -208,7 +208,7 @@ export default function RuleSection({ rule, savingsBucketIds, loading = false, h
           </>
         ) : (
           <>
-            <p className="font-fredoka text-headline-lg text-foreground">Sin ingreso esperado</p>
+            <p className="font-heading text-headline-lg text-foreground">Sin ingreso esperado</p>
             <p className="text-sm text-muted-foreground">
               Configura tu ingreso mensual en Finanzas para calcular tu presupuesto 50/30/20.
             </p>

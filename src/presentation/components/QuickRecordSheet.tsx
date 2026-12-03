@@ -4,6 +4,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeftRight, Flag, Repeat, TrendingDown, TrendingUp } from 'lucide-react';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import { PageTransition } from '@/components/motion/PageTransition';
 import MovementForm, { type MovementInitialValues, type MovementLinks, type SharedExpenseDraft } from './MovementForm';
 import TransferForm, { type TransferInitialValues } from './TransferForm';
 import InstallmentPaymentQuickForm from './InstallmentPaymentQuickForm';
@@ -196,7 +197,7 @@ function QuickRecordBody({
       <SheetHeader>
         <div className="flex items-center gap-2">
           <span className="size-2.5 rounded-full bg-primary motion-safe:animate-pulse" aria-hidden="true" />
-          <SheetTitle className="font-fredoka text-headline-sm font-semibold">Nuevo registro</SheetTitle>
+          <SheetTitle className="font-heading text-headline-sm font-semibold">Nuevo registro</SheetTitle>
         </div>
         <SheetDescription className="sr-only">
           Registra un gasto, un ingreso, un movimiento entre cuentas, un hábito, una tarea o una meta.
@@ -226,57 +227,59 @@ function QuickRecordBody({
           className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         />
 
-        <div
-          ref={panelRef}
-          role="tabpanel"
-          id={`quick-record-panel-${tab}`}
-          aria-labelledby={`quick-record-tab-${tab}`}
-          className="grid gap-4"
-        >
-          {isMovementTab && (
-            <MovementForm
-              userId={userId}
-              type={tab === 'expense' ? 'EXPENSE' : 'INCOME'}
-              initialValues={movementInitialValues}
-              links={movementLinks}
-              sharedReceiptPending={sharedReceiptPending}
-              onSwitchType={next => setTab(next === 'INCOME' ? 'income' : 'expense')}
-              autoFocusAmount
-              sharedSpaces={spaces.map(({ id, name }) => ({ id, name }))}
-              onContinueShared={setSharedDraft}
-              onSavedAndNew={() => onSaved('movement')}
-              onComplete={() => saved('movement')}
-              onCancel={onClose}
-            />
-          )}
+        <PageTransition routeKey={isMovementTab ? 'movement' : tab}>
+          <div
+            ref={panelRef}
+            role="tabpanel"
+            id={`quick-record-panel-${tab}`}
+            aria-labelledby={`quick-record-tab-${tab}`}
+            className="grid gap-4"
+          >
+            {isMovementTab && (
+              <MovementForm
+                userId={userId}
+                type={tab === 'expense' ? 'EXPENSE' : 'INCOME'}
+                initialValues={movementInitialValues}
+                links={movementLinks}
+                sharedReceiptPending={sharedReceiptPending}
+                onSwitchType={next => setTab(next === 'INCOME' ? 'income' : 'expense')}
+                autoFocusAmount
+                sharedSpaces={spaces.map(({ id, name }) => ({ id, name }))}
+                onContinueShared={setSharedDraft}
+                onSavedAndNew={() => onSaved('movement')}
+                onComplete={() => saved('movement')}
+                onCancel={onClose}
+              />
+            )}
 
-          {tab === 'transfer' && (
-            <TransferForm
-              userId={userId}
-              initialValues={transferInitialValues}
-              autoFocusAmount
-              onComplete={() => saved('transfer')}
-            />
-          )}
+            {tab === 'transfer' && (
+              <TransferForm
+                userId={userId}
+                initialValues={transferInitialValues}
+                autoFocusAmount
+                onComplete={() => saved('transfer')}
+              />
+            )}
 
-          {tab === 'habit' && (
-            <>
-              <Segmented ariaLabel="Qué quieres crear" size="sm" value={habitKind} onValueChange={value => setHabitKind(value as 'habit' | 'task')} options={HABIT_OPTIONS} />
-              {habitKind === 'habit'
-                ? <HabitForm userId={userId} embedded onComplete={() => saved('habit')} onCancel={onClose} />
-                : <TaskForm userId={userId} embedded onComplete={() => saved('task')} onCancel={onClose} />}
-            </>
-          )}
+            {tab === 'habit' && (
+              <>
+                <Segmented ariaLabel="Qué quieres crear" size="sm" value={habitKind} onValueChange={value => setHabitKind(value as 'habit' | 'task')} options={HABIT_OPTIONS} />
+                {habitKind === 'habit'
+                  ? <HabitForm userId={userId} embedded onComplete={() => saved('habit')} onCancel={onClose} />
+                  : <TaskForm userId={userId} embedded onComplete={() => saved('task')} onCancel={onClose} />}
+              </>
+            )}
 
-          {tab === 'goal' && (
-            <>
-              <Segmented ariaLabel="Qué tipo de meta" size="sm" value={goalKind} onValueChange={value => setGoalKind(value as 'goal' | 'savings')} options={GOAL_OPTIONS} />
-              {goalKind === 'goal'
-                ? <GoalForm userId={userId} embedded onComplete={() => saved('goal')} onCancel={onClose} />
-                : <SavingsGoalForm userId={userId} embedded onComplete={() => saved('savings-goal')} onCancel={onClose} />}
-            </>
-          )}
-        </div>
+            {tab === 'goal' && (
+              <>
+                <Segmented ariaLabel="Qué tipo de meta" size="sm" value={goalKind} onValueChange={value => setGoalKind(value as 'goal' | 'savings')} options={GOAL_OPTIONS} />
+                {goalKind === 'goal'
+                  ? <GoalForm userId={userId} embedded onComplete={() => saved('goal')} onCancel={onClose} />
+                  : <SavingsGoalForm userId={userId} embedded onComplete={() => saved('savings-goal')} onCancel={onClose} />}
+              </>
+            )}
+          </div>
+        </PageTransition>
       </div>
     </>
   );

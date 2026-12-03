@@ -55,6 +55,8 @@ const PAIRS: Array<{ name: string; fg: string; bg: string; minRatio: number }> =
   { name: 'foreground / background', fg: 'foreground', bg: 'background', minRatio: 4.5 },
   { name: 'card-foreground / card', fg: 'card-foreground', bg: 'card', minRatio: 4.5 },
   { name: 'primary-foreground / primary', fg: 'primary-foreground', bg: 'primary', minRatio: 4.5 },
+  { name: 'primary-ink / background', fg: 'primary-ink', bg: 'background', minRatio: 4.5 },
+  { name: 'primary-ink / card', fg: 'primary-ink', bg: 'card', minRatio: 4.5 },
   { name: 'muted-foreground / background', fg: 'muted-foreground', bg: 'background', minRatio: 4.5 },
   { name: 'muted-foreground / card', fg: 'muted-foreground', bg: 'card', minRatio: 4.5 },
   { name: 'pill-needs-foreground / pill-needs', fg: 'pill-needs-foreground', bg: 'pill-needs', minRatio: 4.5 },

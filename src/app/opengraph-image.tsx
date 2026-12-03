@@ -9,8 +9,8 @@ export const size = {
 export const contentType = 'image/png';
 
 /**
- * Open Graph preview card (1200x630) aligned with the warm cream / deep plum /
- * pastel green palette (specs 013–015).
+ * Open Graph preview card (1200x630) aligned with the Botanical Sage & Mineral Slate
+ * palette (spec 022).
  */
 export default function OpengraphImage() {
   return new ImageResponse(
@@ -23,8 +23,8 @@ export default function OpengraphImage() {
           flexDirection: 'column',
           justifyContent: 'space-between',
           padding: 72,
-          background: '#FBF5EA',
-          color: '#3A2745',
+          background: '#F8FAF8',
+          color: '#16221C',
         }}
       >
         <div style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
@@ -33,7 +33,7 @@ export default function OpengraphImage() {
               width: 72,
               height: 72,
               borderRadius: 20,
-              background: '#241A2B',
+              background: '#14201A',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -42,36 +42,36 @@ export default function OpengraphImage() {
             <svg width="48" height="48" viewBox="0 0 24 24" fill="none">
               <path
                 d="M4.5 14.5C6.2 17.4 9.1 19 12.2 19C16.2 19 19.3 16.2 19.8 12.2"
-                stroke="#8ED1A4"
+                stroke="#82CEA6"
                 strokeWidth="2.3"
                 strokeLinecap="round"
               />
-              <circle cx="9.2" cy="9.2" r="2.5" fill="#FBF5EA" />
-              <circle cx="16.4" cy="8.4" r="2.1" fill="#8ED1A4" />
+              <circle cx="9.2" cy="9.2" r="2.5" fill="#F8FAF8" />
+              <circle cx="16.4" cy="8.4" r="2.1" fill="#82CEA6" />
             </svg>
           </div>
-          <span style={{ fontSize: 52, fontWeight: 700, letterSpacing: '-0.02em', color: '#3A2745' }}>
-            ez<span style={{ color: '#1E6B44' }}>·</span>life
+          <span style={{ fontSize: 52, fontWeight: 700, letterSpacing: '-0.02em', color: '#16221C' }}>
+            ez<span style={{ color: '#206E48' }}>·</span>life
           </span>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-          <span style={{ fontSize: 66, fontWeight: 800, lineHeight: 1.08, color: '#3A2745' }}>
+          <span style={{ fontSize: 66, fontWeight: 800, lineHeight: 1.08, color: '#16221C' }}>
             Tus finanzas, sin complicaciones.
           </span>
-          <span style={{ fontSize: 30, color: '#63506E' }}>
+          <span style={{ fontSize: 30, color: '#55685E' }}>
             Regla 50/30/20, cuentas, espacio compartido, hábitos y metas — incluso sin internet.
           </span>
         </div>
 
         <div style={{ display: 'flex', gap: 16 }}>
-          <div style={{ background: '#DCF2E3', color: '#1E4A32', padding: '12px 24px', borderRadius: 999, fontSize: 22, fontWeight: 600 }}>
+          <div style={{ background: '#DAF1E4', color: '#1D4E35', padding: '12px 24px', borderRadius: 999, fontSize: 22, fontWeight: 600 }}>
             100% offline-first
           </div>
-          <div style={{ background: '#DDEBFA', color: '#1F3B57', padding: '12px 24px', borderRadius: 999, fontSize: 22, fontWeight: 600 }}>
+          <div style={{ background: '#E1EFFA', color: '#20405A', padding: '12px 24px', borderRadius: 999, fontSize: 22, fontWeight: 600 }}>
             Regla 50/30/20
           </div>
-          <div style={{ background: '#F8E0EC', color: '#5A2142', padding: '12px 24px', borderRadius: 999, fontSize: 22, fontWeight: 600 }}>
+          <div style={{ background: '#FBE9DC', color: '#5B3220', padding: '12px 24px', borderRadius: 999, fontSize: 22, fontWeight: 600 }}>
             Espacio familiar
           </div>
         </div>

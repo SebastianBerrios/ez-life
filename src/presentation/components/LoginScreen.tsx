@@ -8,6 +8,7 @@ import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { Button } from '@/components/ui/button';
 import { Panel } from '@/components/ui/panel';
 import { BrandMark } from '@/components/BrandMark';
+import { LandingReveal } from '@/components/motion/LandingReveal';
 
 // Google brand SVG (official multicolor mark). Third-party brand colors are the one place hex is allowed.
 function GoogleIcon() {
@@ -80,72 +81,78 @@ export default function LoginScreen() {
   };
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-8 lg:px-8">
-      <div className="grid w-full max-w-4xl items-center gap-8 lg:grid-cols-2 lg:gap-10">
+    <main className="relative flex min-h-screen items-center justify-center overflow-hidden bg-background px-4 py-8 lg:px-8">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -top-40 left-1/2 size-[540px] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl dark:bg-primary/[0.07]"
+      />
+      <div className="relative grid w-full max-w-4xl items-center gap-8 lg:grid-cols-2 lg:gap-10">
         {/* Contextual preview & guarantees (visible on desktop; subtle summary on mobile) */}
-        <section aria-label="Qué incluye ez-life" className="hidden flex-col gap-6 lg:flex">
-          <Link
-            href="/"
-            className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
-          >
-            <ArrowLeft className="size-4" aria-hidden="true" />
-            Volver al inicio
-          </Link>
+        <LandingReveal className="hidden flex-col gap-6 lg:flex">
+          <section aria-label="Qué incluye ez-life" className="flex flex-col gap-6">
+            <Link
+              href="/"
+              className="inline-flex min-h-11 w-fit items-center gap-2 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-surface-2 hover:text-foreground"
+            >
+              <ArrowLeft className="size-4" aria-hidden="true" />
+              Volver al inicio
+            </Link>
 
-          <div className="space-y-2">
-            <div className="flex items-center gap-2.5">
-              <BrandMark />
-              <span className="font-fredoka text-headline-md text-foreground">
-                ez<span className="text-primary">·</span>life
-              </span>
-            </div>
-            <p className="font-fredoka text-headline-lg leading-tight text-foreground">
-              Tu dinero, tus hábitos y tus metas en calma.
-            </p>
-            <p className="text-body-lg text-muted-foreground">
-              Ordena tu mes con la regla 50/30/20, controla tus cuentas y comparte gastos con tu familia sin hojas de cálculo.
-            </p>
-          </div>
-
-          <Panel className="gap-3 p-5" aria-label="Vista de ejemplo del resumen">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-medium text-muted-foreground">Vista de ejemplo · Resumen</span>
-              <span className="rounded-full bg-pill-savings px-2.5 py-0.5 text-xs font-semibold text-pill-savings-foreground">
-                50/30/20
-              </span>
-            </div>
-            <p className="font-fredoka text-3xl font-semibold tabular-nums text-foreground">S/ 2,450.00</p>
-            <p className="text-xs text-muted-foreground">Entró S/ 4,200.00 · Salió S/ 1,750.00</p>
-            <div className="flex flex-wrap gap-2 pt-1">
-              <span className="rounded-full bg-pill-needs px-3 py-1 text-xs font-semibold text-pill-needs-foreground">
-                Necesidades · 48%
-              </span>
-              <span className="rounded-full bg-pill-wants px-3 py-1 text-xs font-semibold text-pill-wants-foreground">
-                Deseos · 24%
-              </span>
-              <span className="rounded-full bg-pill-savings px-3 py-1 text-xs font-semibold text-pill-savings-foreground">
-                Ahorro · 28%
-              </span>
-            </div>
-          </Panel>
-
-          <ul className="space-y-3">
-            {GUARANTEES.map(({ icon: Icon, title, detail }) => (
-              <li key={title} className="flex items-start gap-3">
-                <span aria-hidden="true" className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-success">
-                  <Icon className="size-4" />
+            <div className="space-y-2">
+              <div className="flex items-center gap-2.5">
+                <BrandMark animated />
+                <span className="font-heading text-headline-md text-foreground">
+                  ez<span className="text-primary-ink">·</span>life
                 </span>
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground">{title}</p>
-                  <p className="text-xs text-muted-foreground">{detail}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
+              </div>
+              <p className="font-heading text-headline-lg leading-tight text-foreground">
+                Tu dinero, tus hábitos y tus metas en calma.
+              </p>
+              <p className="text-body-lg text-muted-foreground">
+                Ordena tu mes con la regla 50/30/20, controla tus cuentas y comparte gastos con tu familia sin hojas de cálculo.
+              </p>
+            </div>
+
+            <Panel className="gap-3 p-5" aria-label="Vista de ejemplo del resumen">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Vista de ejemplo · Resumen</span>
+                <span className="rounded-full bg-pill-savings px-2.5 py-0.5 text-xs font-semibold text-pill-savings-foreground">
+                  50/30/20
+                </span>
+              </div>
+              <p className="font-heading text-3xl font-semibold tabular-nums text-foreground">S/ 2,450.00</p>
+              <p className="text-xs text-muted-foreground">Entró S/ 4,200.00 · Salió S/ 1,750.00</p>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <span className="rounded-full bg-pill-needs px-3 py-1 text-xs font-semibold text-pill-needs-foreground">
+                  Necesidades · 48%
+                </span>
+                <span className="rounded-full bg-pill-wants px-3 py-1 text-xs font-semibold text-pill-wants-foreground">
+                  Deseos · 24%
+                </span>
+                <span className="rounded-full bg-pill-savings px-3 py-1 text-xs font-semibold text-pill-savings-foreground">
+                  Ahorro · 28%
+                </span>
+              </div>
+            </Panel>
+
+            <ul className="space-y-3">
+              {GUARANTEES.map(({ icon: Icon, title, detail }) => (
+                <li key={title} className="flex items-start gap-3">
+                  <span aria-hidden="true" className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-success">
+                    <Icon className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-medium text-foreground">{title}</p>
+                    <p className="text-xs text-muted-foreground">{detail}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </LandingReveal>
 
         {/* Auth card */}
-        <div className="mx-auto w-full max-w-sm space-y-6">
+        <LandingReveal delay={0.08} className="mx-auto w-full max-w-sm space-y-6">
           <div className="flex justify-center lg:hidden">
             <Link
               href="/"
@@ -158,10 +165,10 @@ export default function LoginScreen() {
 
           <header className="space-y-2 text-center">
             <div className="flex justify-center lg:hidden">
-              <BrandMark className="size-11" />
+              <BrandMark animated className="size-11" />
             </div>
-            <h1 className="font-fredoka text-display-hero-mobile tracking-tight text-foreground">
-              ez<span className="text-primary">·</span>life
+            <h1 className="font-heading text-display-hero-mobile tracking-tight text-foreground">
+              ez<span className="text-primary-ink">·</span>life
             </h1>
             <p className="text-sm font-medium text-muted-foreground">Finanzas, hábitos y metas</p>
             <p className="text-body-lg text-muted-foreground">Tus finanzas, sin complicaciones.</p>
@@ -222,7 +229,7 @@ export default function LoginScreen() {
             </Link>
             .
           </p>
-        </div>
+        </LandingReveal>
       </div>
     </main>
   );

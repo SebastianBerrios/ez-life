@@ -42,7 +42,7 @@ interface Props {
 const PRIORITY_LABEL: Record<TaskPriority, string> = { high: 'Alta', medium: 'Media', low: 'Baja' };
 const PRIORITY_BADGE: Record<TaskPriority, 'negative' | 'positive' | 'neutral'> = { high: 'negative', medium: 'positive', low: 'neutral' };
 const PRIORITY_BORDER: Record<TaskPriority, string> = { high: 'border-l-expense', medium: 'border-l-primary', low: 'border-l-border-strong' };
-const DUE_TONE: Record<TaskDueTone, string> = { overdue: 'text-expense', today: 'text-primary', upcoming: 'text-muted-foreground', done: 'text-muted-foreground' };
+const DUE_TONE: Record<TaskDueTone, string> = { overdue: 'text-expense', today: 'text-primary-ink', upcoming: 'text-muted-foreground', done: 'text-muted-foreground' };
 
 function isRecurring(task: Task): boolean {
   return Boolean(task.schedule_mode) && task.recurrence_active !== false;
@@ -185,7 +185,7 @@ export default function TasksPanel({ windows, today, urgentCount, isBusy, onAdd,
               { value: 'done', label: 'Hechas', count: windows.done.length },
             ]}
           />
-          <span className="text-label-xs text-primary" data-testid="pending-count">
+          <span className="text-label-xs text-primary-ink" data-testid="pending-count">
             {pending} {pending === 1 ? 'pendiente' : 'pendientes'}
           </span>
         </div>

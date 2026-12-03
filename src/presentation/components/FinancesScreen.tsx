@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { PageTransition } from '@/components/motion/PageTransition';
 import { cn } from '@/lib/utils';
 import { buildMovementsCsv } from '../../core/use-cases/exportMovements';
 import { useFinancesData } from '../hooks/useFinancesData';
@@ -144,72 +145,74 @@ export default function FinancesScreen({
         className="max-sm:[&>button]:px-1.5 max-sm:[&>button]:text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       />
 
-      <div
-        role="tabpanel"
-        id={`finances-panel-${tab}`}
-        aria-labelledby={`finances-tab-${tab}`}
-        aria-busy={fetching && !loading ? true : undefined}
-        className={cn('flex flex-col gap-4 transition-opacity', fetching && !loading && 'opacity-75')}
-      >
-        {tab === 'movements' && (
-          <MovementList
-            userId={userId}
-            movements={view.movements}
-            lookups={view.lookups}
-            today={view.today}
-            loading={loading}
-            hidden={hidden}
-            onChanged={() => { void reload(); }}
-            onNewMovement={onNewMovement}
-            focusId={focus?.id}
-            focusNonce={focusNonce}
-            onFocusHandled={onFocusHandled}
-          />
-        )}
-        {tab === 'budget' && (
-          <RuleSection
-            rule={view.rule}
-            savingsBucketIds={view.savingsBucketIds}
-            loading={loading}
-            hidden={hidden}
-            onOpenConfig={() => setTab('config')}
-          />
-        )}
-        {tab === 'loans' && (
-          <LoansSection
-            userId={userId}
-            hero={view.hero}
-            hasLoansOrDebts={hasLoansOrDebts}
-            installmentRefreshKey={installmentLoansRefreshKey}
-            debtRefreshKey={debtsRefreshKey}
-            loading={loading}
-            hidden={hidden}
-            onNewInstallmentLoan={() => setShowInstallmentLoanForm(true)}
-            onNewDebt={() => setShowDebtForm(true)}
-            onAddCreditLimit={onAddCreditLimit ?? ((accountId) => {
-              setTab('config');
-              void accountId;
-            })}
-            onPayCreditCard={onPayCreditCard}
-            focus={loanFocus}
-            focusNonce={focusNonce}
-            onFocusHandled={onFocusHandled}
-          />
-        )}
-        {tab === 'config' && (
-          <FinancesConfigSection
-            userId={userId}
-            focus={accountFocus}
-            focusNonce={focusNonce}
-            onFocusHandled={onFocusHandled}
-            editAccountId={editAccountId}
-            editAccountNonce={editAccountNonce}
-            onEditAccountHandled={onEditAccountHandled}
-            onTransfer={(fromAccountId) => onTransfer?.(fromAccountId ? { fromAccountId } : undefined)}
-            onChanged={() => { void reload(); }}
-          />
-        )}
-      </div>
+      <PageTransition routeKey={tab}>
+        <div
+          role="tabpanel"
+          id={`finances-panel-${tab}`}
+          aria-labelledby={`finances-tab-${tab}`}
+          aria-busy={fetching && !loading ? true : undefined}
+          className={cn('flex flex-col gap-4 transition-opacity', fetching && !loading && 'opacity-75')}
+        >
+          {tab === 'movements' && (
+            <MovementList
+              userId={userId}
+              movements={view.movements}
+              lookups={view.lookups}
+              today={view.today}
+              loading={loading}
+              hidden={hidden}
+              onChanged={() => { void reload(); }}
+              onNewMovement={onNewMovement}
+              focusId={focus?.id}
+              focusNonce={focusNonce}
+              onFocusHandled={onFocusHandled}
+            />
+          )}
+          {tab === 'budget' && (
+            <RuleSection
+              rule={view.rule}
+              savingsBucketIds={view.savingsBucketIds}
+              loading={loading}
+              hidden={hidden}
+              onOpenConfig={() => setTab('config')}
+            />
+          )}
+          {tab === 'loans' && (
+            <LoansSection
+              userId={userId}
+              hero={view.hero}
+              hasLoansOrDebts={hasLoansOrDebts}
+              installmentRefreshKey={installmentLoansRefreshKey}
+              debtRefreshKey={debtsRefreshKey}
+              loading={loading}
+              hidden={hidden}
+              onNewInstallmentLoan={() => setShowInstallmentLoanForm(true)}
+              onNewDebt={() => setShowDebtForm(true)}
+              onAddCreditLimit={onAddCreditLimit ?? ((accountId) => {
+                setTab('config');
+                void accountId;
+              })}
+              onPayCreditCard={onPayCreditCard}
+              focus={loanFocus}
+              focusNonce={focusNonce}
+              onFocusHandled={onFocusHandled}
+            />
+          )}
+          {tab === 'config' && (
+            <FinancesConfigSection
+              userId={userId}
+              focus={accountFocus}
+              focusNonce={focusNonce}
+              onFocusHandled={onFocusHandled}
+              editAccountId={editAccountId}
+              editAccountNonce={editAccountNonce}
+              onEditAccountHandled={onEditAccountHandled}
+              onTransfer={(fromAccountId) => onTransfer?.(fromAccountId ? { fromAccountId } : undefined)}
+              onChanged={() => { void reload(); }}
+            />
+          )}
+        </div>
+      </PageTransition>
 
       <Sheet open={showInstallmentLoanForm} onOpenChange={(open) => !open && setShowInstallmentLoanForm(false)}>
         <SheetContent>

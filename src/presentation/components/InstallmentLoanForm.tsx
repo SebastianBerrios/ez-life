@@ -126,7 +126,7 @@ export default function InstallmentLoanForm({ userId, existing, onComplete, onCa
 
   return (
     <div className="w-full">
-      <h2 className="mb-4 font-fredoka text-headline-sm text-foreground">
+      <h2 className="mb-4 font-heading text-headline-sm text-foreground">
         {isEditing ? 'Corregir préstamo con cuotas' : 'Nuevo préstamo con cuotas'}
       </h2>
       <form onSubmit={handleSubmit} data-testid="installment-loan-form" className="space-y-4">

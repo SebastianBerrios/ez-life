@@ -134,7 +134,7 @@ export default function OnboardingWizard({ profileId, startStep = 1, mode = 'set
     <main className="flex min-h-screen flex-col justify-center bg-background py-10 sm:px-6 lg:px-8">
       <div className="mb-2 px-4 sm:mx-auto sm:w-full sm:max-w-lg">
         <div className="relative mb-5 flex items-center justify-center">
-          <h1 className="text-center font-fredoka text-headline-lg-mobile tracking-tight text-foreground">
+          <h1 className="text-center font-heading text-headline-lg-mobile tracking-tight text-foreground">
             ez<span className="text-primary">·</span>life
           </h1>
           {isSettings && (

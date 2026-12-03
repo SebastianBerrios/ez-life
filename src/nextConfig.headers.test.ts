@@ -62,8 +62,8 @@ describe('security headers, PWA manifest and native UX guards (spec 015)', () =>
     expect(data.short_name).toBe('ez-life');
     expect(data.start_url).toBe('/app');
     expect(data.display).toBe('standalone');
-    expect(data.background_color).toBe('#FBF5EA');
-    expect(data.theme_color).toBe('#FBF5EA');
+    expect(data.background_color).toBe('#F8FAF8');
+    expect(data.theme_color).toBe('#F8FAF8');
     expect(data.icons?.some(icon => icon.sizes === '192x192')).toBe(true);
     expect(data.icons?.some(icon => icon.sizes === '512x512' && icon.purpose === 'maskable')).toBe(true);
     expect((data.shortcuts ?? []).length).toBeGreaterThanOrEqual(2);

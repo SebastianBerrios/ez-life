@@ -35,7 +35,7 @@ export default function SetupChecklistCard({ checklist, dismissing = false, onOp
       data-testid="setup-checklist"
     >
       <div className="flex items-start justify-between gap-2">
-        <h2 className="font-fredoka text-lg font-semibold text-foreground">
+        <h2 className="font-heading text-lg font-semibold text-foreground">
           {`Completa tu configuración · ${checklist.doneCount} de ${checklist.items.length}`}
         </h2>
         <Button

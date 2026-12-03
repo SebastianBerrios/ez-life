@@ -1,7 +1,9 @@
 "use client"
 
 import * as React from "react"
+import { m } from "motion/react"
 import { cn } from "@/lib/utils"
+import { SPRING_SNAPPY } from "@/components/motion/presets"
 
 export interface SegmentedOption {
   value: string
@@ -29,8 +31,8 @@ export interface SegmentedProps {
 }
 
 /**
- * Segmented control / tabs with roving tabindex. Arrow keys, Home and End move focus and
- * select (automatic activation); disabled options are skipped.
+ * Segmented control / tabs with roving tabindex and a spring-animated shared pill.
+ * Arrow keys, Home and End move focus and select (automatic activation); disabled options are skipped.
  */
 function Segmented({
   value,
@@ -43,6 +45,7 @@ function Segmented({
   className,
 }: SegmentedProps) {
   const refs = React.useRef<Record<string, HTMLButtonElement | null>>({})
+  const pillId = React.useId()
 
   const enabled = options.filter((option) => !option.disabled)
 
@@ -85,7 +88,7 @@ function Segmented({
       aria-label={ariaLabel}
       data-slot="segmented"
       className={cn(
-        "inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full bg-surface-2 p-1",
+        "inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-border/60 bg-surface-2 p-1",
         fullWidth && "flex w-full",
         className
       )}
@@ -112,21 +115,31 @@ function Segmented({
             onClick={() => onValueChange(option.value)}
             onKeyDown={(event) => handleKeyDown(event, option)}
             className={cn(
-              "inline-flex items-center justify-center gap-1.5 rounded-full border border-transparent px-3.5 text-body-md font-medium whitespace-nowrap transition-colors outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0",
+              "relative inline-flex items-center justify-center rounded-full border border-transparent px-3.5 text-body-md font-medium whitespace-nowrap transition-colors outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-50 motion-safe:active:scale-[0.98]",
               size === "sm" ? "h-9 min-h-9" : "h-11",
               fullWidth ? "flex-1" : "shrink-0",
               selected
-                ? "bg-card text-foreground shadow-sm"
+                ? "text-foreground"
                 : "text-muted-foreground hover:text-foreground"
             )}
           >
-            {option.icon}
-            <span>{option.label}</span>
-            {option.count !== undefined && (
-              <span className="text-xs tabular-nums text-muted-foreground">
-                {option.count}
-              </span>
+            {selected && (
+              <m.span
+                layoutId={`segmented-pill-${pillId}`}
+                aria-hidden="true"
+                transition={SPRING_SNAPPY}
+                className="absolute inset-0 rounded-full border border-border/70 bg-card shadow-sm dark:border-border"
+              />
             )}
+            <span className="relative z-10 inline-flex items-center gap-1.5 [&_svg]:size-4 [&_svg]:shrink-0">
+              {option.icon}
+              <span>{option.label}</span>
+              {option.count !== undefined && (
+                <span className="text-xs tabular-nums text-muted-foreground">
+                  {option.count}
+                </span>
+              )}
+            </span>
           </button>
         )
       })}

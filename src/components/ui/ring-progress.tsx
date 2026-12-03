@@ -64,7 +64,7 @@ const RingProgress = React.forwardRef<HTMLDivElement, RingProgressProps>(
             strokeLinecap="round"
             strokeDasharray={circumference}
             strokeDashoffset={offset}
-            className="stroke-primary transition-[stroke-dashoffset] duration-500 ease-out motion-reduce:transition-none"
+            className="stroke-primary transition-[stroke-dashoffset] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none"
           />
         </svg>
         {children !== undefined && (

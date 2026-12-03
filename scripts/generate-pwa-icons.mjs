@@ -21,9 +21,9 @@ function pngChunk(type, data) {
 
 function renderIcon(size, maskable) {
   const raw = Buffer.alloc((size * 4 + 1) * size);
-  const bg = [0x24, 0x1a, 0x2b];
-  const cream = [0xfb, 0xf5, 0xea];
-  const green = [0x8e, 0xd1, 0xa4];
+  const bg = [0x14, 0x20, 0x1a];
+  const cream = [0xf8, 0xfa, 0xf8];
+  const green = [0x82, 0xce, 0xa6];
   const scale = maskable ? 0.68 : 0.82;
   const cx = size / 2;
   const cy = size / 2;

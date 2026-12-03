@@ -43,7 +43,7 @@ const Money = React.forwardRef<HTMLSpanElement, MoneyProps>(function Money(
         data-hidden="true"
         aria-label="Monto oculto"
         className={cn(
-          "inline-flex items-baseline font-fredoka tabular-nums text-muted-foreground",
+          "inline-flex items-baseline font-heading tabular-nums text-muted-foreground",
           sizeClass[size],
           className
         )}
@@ -71,7 +71,7 @@ const Money = React.forwardRef<HTMLSpanElement, MoneyProps>(function Money(
       data-slot="money"
       data-tone={resolvedTone}
       className={cn(
-        "inline-flex items-baseline gap-[0.25em] font-fredoka tabular-nums",
+        "inline-flex items-baseline gap-[0.25em] font-heading tabular-nums",
         sizeClass[size],
         resolvedTone === "income" && "text-success",
         resolvedTone === "expense" && "text-expense",

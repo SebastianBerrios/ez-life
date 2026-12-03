@@ -92,7 +92,7 @@ export default function DebtForm({ userId, onComplete, onCancel }: Props) {
 
   return (
     <div className="w-full">
-      <h2 className="mb-4 font-fredoka text-headline-sm text-foreground">Nuevo préstamo</h2>
+      <h2 className="mb-4 font-heading text-headline-sm text-foreground">Nuevo préstamo</h2>
       <form onSubmit={handleSubmit} data-testid="debt-form" className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="counterpartyName">Nombre de la persona</Label>

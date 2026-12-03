@@ -71,7 +71,7 @@ export default function AmountHero({ value, onChange, currency = 'PEN', badge, e
               type="button"
               aria-label={`Sumar ${label}`}
               onClick={() => onChange(addQuickAmount(value, cents))}
-              className="h-11 rounded-full border border-border bg-surface-2 font-fredoka text-label-sm tabular-nums text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:shadow-focus active:translate-y-px"
+              className="h-11 rounded-full border border-border bg-surface-2 font-heading text-label-sm tabular-nums text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:shadow-focus active:translate-y-px"
             >
               +{label}
             </button>

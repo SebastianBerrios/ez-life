@@ -651,7 +651,7 @@ export default function MovementForm({
 
   return (
     <div className="w-full">
-      {editing && <h2 className="mb-4 font-fredoka text-headline-sm text-foreground">Editar movimiento</h2>}
+      {editing && <h2 className="mb-4 font-heading text-headline-sm text-foreground">Editar movimiento</h2>}
       <form onSubmit={handleSubmit} data-testid="movement-form" className="space-y-4">
         {showTypeSwitch && (
           <Segmented

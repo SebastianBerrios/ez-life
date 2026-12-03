@@ -103,7 +103,7 @@ export default function LoansSection({
                     <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-primary">
                       <CreditCard className="size-4" />
                     </span>
-                    <h4 className="font-fredoka text-headline-sm text-foreground">{card.name}</h4>
+                    <h4 className="font-heading text-headline-sm text-foreground">{card.name}</h4>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {onPayCreditCard && (

@@ -27,8 +27,8 @@ export default function manifest(): ShareTargetManifest {
     display: 'standalone',
     orientation: 'portrait-primary',
     lang: 'es-PE',
-    background_color: '#FBF5EA',
-    theme_color: '#FBF5EA',
+    background_color: '#F8FAF8',
+    theme_color: '#F8FAF8',
     categories: ['finance', 'productivity', 'lifestyle'],
     icons: [
       {

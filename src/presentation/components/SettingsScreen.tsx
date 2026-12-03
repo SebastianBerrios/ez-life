@@ -357,7 +357,7 @@ export default function SettingsScreen({
 
   return (
     <div className="space-y-4 pb-6" data-testid="settings-screen">
-      <h2 className="font-fredoka text-headline-lg-mobile text-foreground md:text-headline-lg">Ajustes</h2>
+      <h2 className="font-heading text-headline-lg-mobile text-foreground md:text-headline-lg">Ajustes</h2>
 
       {/* Always-visible quick access entries at the top (FR-020) */}
       <Panel className="gap-3 p-5" data-testid="settings-quick-access">

@@ -54,12 +54,12 @@ export default function SharedSpaceCreate({ onComplete, onCancel }: Props) {
   if (inviteCode) {
     return (
       <div className="w-full space-y-5 text-center">
-        <h2 className="font-fredoka text-headline-md text-foreground">¡Espacio creado!</h2>
+        <h2 className="font-heading text-headline-md text-foreground">¡Espacio creado!</h2>
         <p className="text-body-md text-muted-foreground">
           Comparte este código con la persona que quieres invitar (vence en 48 h):
         </p>
         <div className="space-y-3 rounded-2xl bg-surface-2/80 p-5">
-          <p className="font-fredoka text-headline-lg-mobile tracking-widest text-foreground">
+          <p className="font-heading text-headline-lg-mobile tracking-widest text-foreground">
             {inviteCode}
           </p>
           <Button type="button" variant="outline" size="sm" onClick={() => void handleCopy()}>
@@ -76,7 +76,7 @@ export default function SharedSpaceCreate({ onComplete, onCancel }: Props) {
 
   return (
     <div className="w-full">
-      <h2 className="mb-4 font-fredoka text-headline-md text-foreground">Nuevo espacio compartido</h2>
+      <h2 className="mb-4 font-heading text-headline-md text-foreground">Nuevo espacio compartido</h2>
       <form onSubmit={handleSubmit} data-testid="shared-space-create-form" className="space-y-5">
         <div className="space-y-2">
           <Label htmlFor="spaceName">Nombre del espacio</Label>

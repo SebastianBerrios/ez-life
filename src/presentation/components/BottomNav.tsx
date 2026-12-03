@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
+import { m } from 'motion/react';
 import { forgetLocalAccount } from '../../infrastructure/auth/localAccount';
 import type { LucideIcon } from 'lucide-react';
 import { Plus, LogOut, Loader2, LayoutDashboard, Wallet, CheckCircle2, Users, Award, Settings, User } from 'lucide-react';
@@ -8,6 +9,7 @@ import { ThemeToggle } from './ThemeToggle';
 import { getSupabaseBrowserClient } from '../../infrastructure/supabase/client';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
 import { Skeleton } from '@/components/ui/skeleton';
+import { SPRING_SNAPPY } from '@/components/motion/presets';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -75,12 +77,20 @@ function MobileNavButton({
       onFocus={() => onPrefetchRoute?.(id)}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex h-full w-full flex-col items-center justify-center gap-1 transition-colors',
-        active ? 'text-primary' : 'text-muted-foreground hover:text-foreground'
+        'relative flex h-full w-full flex-col items-center justify-center gap-0.5 transition-colors outline-none focus-visible:shadow-focus motion-safe:active:scale-95',
+        active ? 'font-medium text-primary-ink' : 'text-muted-foreground hover:text-foreground'
       )}
     >
-      <Icon className="size-5" strokeWidth={active ? 2.25 : 1.75} />
-      <span className="text-label-xs">{mobileLabel ?? label}</span>
+      {active && (
+        <m.span
+          layoutId="mobile-nav-indicator"
+          aria-hidden="true"
+          transition={SPRING_SNAPPY}
+          className="absolute inset-x-1.5 inset-y-1.5 rounded-2xl bg-accent dark:bg-primary/15"
+        />
+      )}
+      <Icon className="relative z-10 size-5" strokeWidth={active ? 2.2 : 1.75} />
+      <span className="relative z-10 text-label-xs">{mobileLabel ?? label}</span>
     </button>
   );
 }
@@ -162,7 +172,7 @@ export default function Navigation({
     <>
       {/* ── Mobile & Tablet Portrait Bottom Nav ──────────────── */}
       <nav
-        className="fixed bottom-0 z-40 w-full border-t border-border/60 bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-md lg:hidden"
+        className="fixed bottom-0 z-40 w-full border-t border-border/70 bg-card/85 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden"
         aria-label="Navegación principal"
       >
         <div className="mx-auto grid h-16 max-w-[720px] grid-cols-5 items-center">
@@ -175,7 +185,7 @@ export default function Navigation({
               data-tour="add"
               onClick={() => onNewMovement?.()}
               aria-label={NEW_MOVEMENT_LABEL}
-              className="-mt-6 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-card outline-none transition-colors hover:bg-primary-hover focus-visible:shadow-focus active:translate-y-px"
+              className="-mt-6 flex size-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_8px_20px_-6px_hsl(var(--primary)/0.55)] ring-4 ring-background outline-none transition-all duration-150 hover:bg-primary-hover focus-visible:shadow-focus motion-safe:hover:scale-105 motion-safe:active:scale-95"
             >
               <Plus className="size-6" strokeWidth={2.25} />
             </button>
@@ -188,12 +198,12 @@ export default function Navigation({
 
       {/* ── Desktop & Tablet Landscape Sidebar ───────────────── */}
       <aside
-        className="fixed left-0 top-0 z-40 hidden h-screen w-60 flex-col overflow-y-auto border-r border-border/60 bg-card lg:flex"
+        className="fixed left-0 top-0 z-40 hidden h-screen w-60 flex-col overflow-y-auto border-r border-border/70 bg-card lg:flex"
         aria-label="Barra lateral"
       >
         <div className="flex h-14 shrink-0 items-center gap-2 px-5">
-          <h1 className="font-fredoka text-headline-md font-semibold tracking-tight text-foreground">
-            ez<span className="text-primary">·</span>life
+          <h1 className="font-heading text-headline-md font-semibold tracking-tight text-foreground">
+            ez<span className="text-primary-ink">·</span>life
           </h1>
           <span
             role="img"
@@ -205,7 +215,7 @@ export default function Navigation({
             )}
           />
           {syncing && isOnline && (
-            <Loader2 className="size-3.5 animate-spin text-primary" aria-label="Sincronizando" />
+            <Loader2 className="size-3.5 animate-spin text-primary-ink" aria-label="Sincronizando" />
           )}
         </div>
 
@@ -214,7 +224,7 @@ export default function Navigation({
             type="button"
             data-tour="add"
             onClick={onNewMovement}
-            className="flex h-11 min-h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm outline-none transition-colors hover:bg-primary-hover focus-visible:shadow-focus"
+            className="flex h-11 min-h-11 w-full items-center justify-center gap-2 rounded-full bg-primary px-5 text-sm font-medium text-primary-foreground shadow-sm outline-none transition-all duration-150 hover:bg-primary-hover hover:shadow-card focus-visible:shadow-focus motion-safe:active:scale-[0.97]"
           >
             <Plus className="size-4" />
             Nuevo registro
@@ -235,19 +245,27 @@ export default function Navigation({
                 onFocus={() => onPrefetchRoute?.(id)}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
-                  'flex min-h-11 w-full items-center gap-3 rounded-full px-3.5 py-2 text-sm outline-none transition-colors focus-visible:shadow-focus',
-                  active ? 'bg-surface-2 font-medium text-foreground' : 'text-muted-foreground hover:bg-surface-2/60 hover:text-foreground'
+                  'relative flex min-h-11 w-full items-center gap-3 rounded-full px-3.5 py-2 text-sm outline-none transition-colors focus-visible:shadow-focus motion-safe:active:scale-[0.98]',
+                  active ? 'font-medium text-primary-ink' : 'text-muted-foreground hover:bg-surface-2/70 hover:text-foreground'
                 )}
               >
-                <Icon className="size-[18px] shrink-0" strokeWidth={1.75} />
-                <span>{label}</span>
+                {active && (
+                  <m.span
+                    layoutId="desktop-nav-indicator"
+                    aria-hidden="true"
+                    transition={SPRING_SNAPPY}
+                    className="absolute inset-0 rounded-full bg-accent dark:bg-primary/15"
+                  />
+                )}
+                <Icon className="relative z-10 size-[18px] shrink-0" strokeWidth={active ? 2 : 1.75} />
+                <span className="relative z-10">{label}</span>
               </button>
             );
           })}
         </nav>
 
         <div className="shrink-0 p-3">
-          <div className="rounded-2xl bg-surface-2/60 p-2.5">
+          <div className="rounded-2xl border border-border/70 bg-surface-2/60 p-2.5">
             <div className="flex items-center gap-2">
               <AccountAvatar avatarUrl={avatarUrl} className="size-8 shrink-0" />
               <div className="min-w-0 flex-1">

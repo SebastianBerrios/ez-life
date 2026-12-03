@@ -116,7 +116,7 @@ export default function InstallmentPaymentQuickForm({
       <div className="space-y-4 rounded-lg border border-border bg-card p-4">
         <div>
           <p className="text-sm text-muted-foreground">{description ?? `Cuota de ${loan.lender_name}`}</p>
-          <p className="font-fredoka text-2xl font-semibold text-foreground">{formatMoney(totalPreview)}</p>
+          <p className="font-heading text-2xl font-semibold text-foreground">{formatMoney(totalPreview)}</p>
           <p className="text-body-sm text-muted-foreground">
             Quedan {loan.remaining_installments} de {loan.installment_count} cuotas
           </p>

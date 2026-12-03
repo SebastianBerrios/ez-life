@@ -127,7 +127,7 @@ export default function DebtList({ userId, hideEmpty = false, hidden = false }: 
                   <HandCoins className="size-5" />
                 </span>
                 <div className="min-w-0">
-                  <h4 className="flex flex-wrap items-center gap-2 font-fredoka text-headline-sm text-foreground">
+                  <h4 className="flex flex-wrap items-center gap-2 font-heading text-headline-sm text-foreground">
                     {phrase}
                     <Badge variant={isSettled ? 'positive' : 'warning'}>{isSettled ? 'Saldado' : 'Pendiente'}</Badge>
                   </h4>

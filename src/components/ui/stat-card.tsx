@@ -21,7 +21,7 @@ export interface StatCardProps
   tone?: StatTone
 }
 
-/** KPI tile: muted label, big tabular Fredoka value, optional hint and icon. */
+/** KPI tile: muted label, big tabular Figtree value, optional hint and icon. */
 const StatCard = React.forwardRef<HTMLDivElement, StatCardProps>(function StatCard(
   { label, value, hint, icon, tone = "default", className, ...props },
   ref
@@ -47,7 +47,7 @@ const StatCard = React.forwardRef<HTMLDivElement, StatCardProps>(function StatCa
           </span>
         )}
       </div>
-      <div className={cn("font-fredoka text-metric-num-md tabular-nums", toneClass[tone])}>{value}</div>
+      <div className={cn("font-heading text-metric-num-md tabular-nums", toneClass[tone])}>{value}</div>
       {hint !== undefined && (
         <div className="text-body-sm text-muted-foreground">{hint}</div>
       )}

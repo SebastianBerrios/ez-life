@@ -33,7 +33,7 @@ export default function PrimaryGoal({ goal, hidden = false, onContribute, onCrea
       <Panel aria-label="Meta de ahorro" className="gap-3 p-5" data-testid="primary-goal-empty">
         <div className="flex items-center gap-2">
           <Target className="size-5 shrink-0 text-primary" aria-hidden="true" />
-          <h2 className="font-fredoka text-lg font-semibold text-foreground">Meta de ahorro</h2>
+          <h2 className="font-heading text-lg font-semibold text-foreground">Meta de ahorro</h2>
         </div>
         <p className="text-sm text-muted-foreground">
           Aún no tienes una meta de ahorro activa. Crea una para seguir tu avance.
@@ -57,7 +57,7 @@ export default function PrimaryGoal({ goal, hidden = false, onContribute, onCrea
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">Meta de ahorro</p>
-          <h2 className="truncate font-fredoka text-lg font-semibold text-foreground">{savingsGoal.name}</h2>
+          <h2 className="truncate font-heading text-lg font-semibold text-foreground">{savingsGoal.name}</h2>
         </div>
         {onContribute && (
           <Button type="button" variant="secondary" size="sm" className="min-h-11" onClick={onContribute}>

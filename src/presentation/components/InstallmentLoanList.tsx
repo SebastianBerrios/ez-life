@@ -198,7 +198,7 @@ export default function InstallmentLoanList({ userId, hidden = false }: Props) {
                   <Landmark className="size-5" />
                 </span>
                 <div className="min-w-0">
-                  <h4 className="flex flex-wrap items-center gap-2 font-fredoka text-headline-sm text-foreground">
+                  <h4 className="flex flex-wrap items-center gap-2 font-heading text-headline-sm text-foreground">
                     {loan.lender_name}
                     <Badge variant={isSettled ? 'positive' : 'primary'}>{isSettled ? 'Saldado' : 'Activo'}</Badge>
                   </h4>

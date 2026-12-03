@@ -36,7 +36,7 @@ export default function CompactRuleView({ rule, hidden = false }: Props) {
   return (
     <Panel aria-label="Regla 50/30/20" className="gap-4 p-5" data-testid="compact-rule">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-fredoka text-lg font-semibold text-foreground">50/30/20</h2>
+        <h2 className="font-heading text-lg font-semibold text-foreground">50/30/20</h2>
       </div>
 
       {!rule.hasBuckets ? (
@@ -72,7 +72,7 @@ export default function CompactRuleView({ rule, hidden = false }: Props) {
                 className="h-2.5 w-full overflow-hidden rounded-full bg-surface-2"
               >
                 <div
-                  className={cn('h-full rounded-full transition-[width] duration-300', BAR_STYLES[bucket.kind])}
+                  className={cn('h-full rounded-full transition-[width] duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]', BAR_STYLES[bucket.kind])}
                   style={{ width: `${bucket.barPercent}%` }}
                 />
               </div>

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { PageTransition } from '@/components/motion/PageTransition';
 import { ControlSkeleton } from './skeletons';
 import type { Goal, Habit, SavingsGoal, Task } from '../../core/domain/models/types';
 import { useControlData } from '../hooks/useControlData';
@@ -120,57 +121,59 @@ export default function ControlPage({ userId, onOpenQuickRecord, focus, focusNon
         options={CONTROL_TAB_OPTIONS}
       />
 
-      <div
-        role="tabpanel"
-        id={`control-sections-panel-${tab}`}
-        aria-labelledby={`control-sections-tab-${tab}`}
-      >
-        {tab === 'habits' && (
-          <HabitsPanel
-            cards={view.habits}
-            adherence={view.adherence}
-            isBusy={data.isBusy}
-            onComplete={id => void data.completeHabit(id)}
-            onNew={() => open('habit', 'habit')}
-            onEdit={habit => setEditing({ kind: 'habit', item: habit })}
-            onDelete={habit => requestDelete('Eliminar hábito', '¿Seguro que deseas eliminar este hábito?', () => data.deleteHabit(habit.id))}
-          />
-        )}
+      <PageTransition routeKey={tab}>
+        <div
+          role="tabpanel"
+          id={`control-sections-panel-${tab}`}
+          aria-labelledby={`control-sections-tab-${tab}`}
+        >
+          {tab === 'habits' && (
+            <HabitsPanel
+              cards={view.habits}
+              adherence={view.adherence}
+              isBusy={data.isBusy}
+              onComplete={id => void data.completeHabit(id)}
+              onNew={() => open('habit', 'habit')}
+              onEdit={habit => setEditing({ kind: 'habit', item: habit })}
+              onDelete={habit => requestDelete('Eliminar hábito', '¿Seguro que deseas eliminar este hábito?', () => data.deleteHabit(habit.id))}
+            />
+          )}
 
-        {tab === 'tasks' && (
-          <TasksPanel
-            windows={view.tasks}
-            today={view.today}
-            urgentCount={view.load.urgentTasks}
-            isBusy={data.isBusy}
-            onAdd={data.addQuickTask}
-            onDone={id => void data.completeTask(id)}
-            onNew={() => open('habit', 'task')}
-            onEdit={task => setEditing({ kind: 'task', item: task })}
-            onDelete={task => requestDelete('Eliminar tarea', '¿Seguro que deseas eliminar esta tarea?', () => data.deleteTask(task.id))}
-            onStopRecurrence={task => void data.stopTaskRecurrence(task)}
-            revealTaskId={focus?.kind === 'task' ? focus.id : undefined}
-            revealNonce={focusNonce}
-          />
-        )}
+          {tab === 'tasks' && (
+            <TasksPanel
+              windows={view.tasks}
+              today={view.today}
+              urgentCount={view.load.urgentTasks}
+              isBusy={data.isBusy}
+              onAdd={data.addQuickTask}
+              onDone={id => void data.completeTask(id)}
+              onNew={() => open('habit', 'task')}
+              onEdit={task => setEditing({ kind: 'task', item: task })}
+              onDelete={task => requestDelete('Eliminar tarea', '¿Seguro que deseas eliminar esta tarea?', () => data.deleteTask(task.id))}
+              onStopRecurrence={task => void data.stopTaskRecurrence(task)}
+              revealTaskId={focus?.kind === 'task' ? focus.id : undefined}
+              revealNonce={focusNonce}
+            />
+          )}
 
-        {tab === 'goals' && (
-          <GoalsPanel
-            goals={view.goals}
-            savingsGoals={view.savingsGoals}
-            activeCount={view.load.activeGoals}
-            isBusy={data.isBusy}
-            onNew={() => open('goal', 'goal')}
-            onIncrement={goal => void data.incrementGoal(goal)}
-            onToggleMilestone={(goal, milestoneId, done) => void data.toggleMilestone(goal, milestoneId, done)}
-            onEditGoal={goal => setEditing({ kind: 'goal', item: goal })}
-            onDeleteGoal={goal => requestDelete('Eliminar meta', '¿Seguro que deseas eliminar esta meta?', () => data.deleteGoal(goal.id))}
-            onEditSavings={goal => setEditing({ kind: 'savings-goal', item: goal })}
-            onDeleteSavings={goal => requestDelete('Eliminar meta de ahorro', '¿Seguro que deseas eliminar esta meta?', () => data.deleteSavingsGoal(goal.id))}
-            onAllocate={() => open('expense')}
-          />
-        )}
-      </div>
+          {tab === 'goals' && (
+            <GoalsPanel
+              goals={view.goals}
+              savingsGoals={view.savingsGoals}
+              activeCount={view.load.activeGoals}
+              isBusy={data.isBusy}
+              onNew={() => open('goal', 'goal')}
+              onIncrement={goal => void data.incrementGoal(goal)}
+              onToggleMilestone={(goal, milestoneId, done) => void data.toggleMilestone(goal, milestoneId, done)}
+              onEditGoal={goal => setEditing({ kind: 'goal', item: goal })}
+              onDeleteGoal={goal => requestDelete('Eliminar meta', '¿Seguro que deseas eliminar esta meta?', () => data.deleteGoal(goal.id))}
+              onEditSavings={goal => setEditing({ kind: 'savings-goal', item: goal })}
+              onDeleteSavings={goal => requestDelete('Eliminar meta de ahorro', '¿Seguro que deseas eliminar esta meta?', () => data.deleteSavingsGoal(goal.id))}
+              onAllocate={() => open('expense')}
+            />
+          )}
+        </div>
+      </PageTransition>
 
       <AnalyticsSection userId={userId} />
 
@@ -188,7 +191,7 @@ export default function ControlPage({ userId, onOpenQuickRecord, focus, focusNon
           {editing && (
             <>
               <SheetHeader>
-                <SheetTitle className="font-fredoka text-headline-sm font-semibold">{EDIT_TITLE[editing.kind]}</SheetTitle>
+                <SheetTitle className="font-heading text-headline-sm font-semibold">{EDIT_TITLE[editing.kind]}</SheetTitle>
                 <SheetDescription className="sr-only">Modifica los datos y guarda los cambios.</SheetDescription>
               </SheetHeader>
               {editing.kind === 'habit' && <HabitForm userId={userId} existing={editing.item} embedded onComplete={closeEditor} onCancel={closeEditor} />}

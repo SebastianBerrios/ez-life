@@ -17,11 +17,11 @@ export default function ErrorPage({ reset }: ErrorPageProps) {
         role="alert"
         className="w-full max-w-md items-center gap-4 p-6 text-center"
       >
-        <p className="font-fredoka text-headline-lg text-foreground">
-          ez<span className="text-primary">·</span>life
+        <p className="font-heading text-headline-lg text-foreground">
+          ez<span className="text-primary-ink">·</span>life
         </p>
         <div className="space-y-1.5">
-          <h1 className="font-fredoka text-headline-md text-foreground">
+          <h1 className="font-heading text-headline-md text-foreground">
             Algo no salió como esperábamos
           </h1>
           <p className="text-body-md text-muted-foreground">

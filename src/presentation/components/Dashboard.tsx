@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { cn } from '@/lib/utils';
+import { StaggerGroup, StaggerItem } from '@/components/motion/StaggerList';
 import type { QuickRecordKind, QuickRecordTab } from './QuickRecordSheet';
 import type { FinancesTab } from './FinancesScreen';
 import type { RegistrationPrefill } from '../../core/use-cases/buildRegistrationPrefill';
@@ -94,58 +95,70 @@ export default function Dashboard({
   }
 
   return (
-    <div
+    <StaggerGroup
       className={cn(
-        'mx-auto w-full max-w-[720px] space-y-4 md:space-y-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200 transition-opacity',
+        'mx-auto w-full max-w-[720px] space-y-4 md:space-y-5 transition-opacity',
         fetching && 'opacity-75',
       )}
-      aria-busy={fetching || undefined}
-      data-testid="summary-dashboard"
     >
-      <h1 className="sr-only">Resumen</h1>
+      <div aria-busy={fetching || undefined} data-testid="summary-dashboard" className="space-y-4 md:space-y-5">
+        <h1 className="sr-only">Resumen</h1>
 
-      {/* 1. Balance del mes */}
-      <BalanceHero balance={view.balance} hidden={hidden} onToggleHidden={toggle} />
+        {/* 1. Balance del mes */}
+        <StaggerItem>
+          <BalanceHero balance={view.balance} hidden={hidden} onToggleHidden={toggle} />
+        </StaggerItem>
 
-      {/* 2. Por registrar (solo mes en curso real) */}
-      {view.isCurrentMonth && (
-        <PendingRegistrations
-          items={view.pending}
-          hidden={hidden}
-          skippingKey={skippingKey}
-          onRegister={item => onRegisterPending?.(register(item))}
-          onSkip={item => void handleSkip(item)}
-        />
-      )}
+        {/* 2. Por registrar (solo mes en curso real) */}
+        {view.isCurrentMonth && (
+          <StaggerItem>
+            <PendingRegistrations
+              items={view.pending}
+              hidden={hidden}
+              skippingKey={skippingKey}
+              onRegister={item => onRegisterPending?.(register(item))}
+              onSkip={item => void handleSkip(item)}
+            />
+          </StaggerItem>
+        )}
 
-      {/* 3. Cuentas y Deudas */}
-      <AccountsAndDebts
-        accounts={view.accounts}
-        debts={view.debts}
-        hidden={hidden}
-        onAddCreditLimit={onAddCreditLimit}
-        onOpenDebt={onOpenDebt}
-        onTransfer={onTransfer}
-      />
+        {/* 3. Cuentas y Deudas */}
+        <StaggerItem>
+          <AccountsAndDebts
+            accounts={view.accounts}
+            debts={view.debts}
+            hidden={hidden}
+            onAddCreditLimit={onAddCreditLimit}
+            onOpenDebt={onOpenDebt}
+            onTransfer={onTransfer}
+          />
+        </StaggerItem>
 
-      {/* 4. 50/30/20 compacto */}
-      <CompactRuleView rule={view.rule} hidden={hidden} />
+        {/* 4. 50/30/20 compacto */}
+        <StaggerItem>
+          <CompactRuleView rule={view.rule} hidden={hidden} />
+        </StaggerItem>
 
-      {/* 5. Meta de ahorro principal */}
-      <PrimaryGoal
-        goal={view.primaryGoal}
-        hidden={hidden}
-        onContribute={() => onOpenQuickRecord?.('expense')}
-        onCreate={() => onOpenQuickRecord?.('goal', 'savings-goal')}
-      />
+        {/* 5. Meta de ahorro principal */}
+        <StaggerItem>
+          <PrimaryGoal
+            goal={view.primaryGoal}
+            hidden={hidden}
+            onContribute={() => onOpenQuickRecord?.('expense')}
+            onCreate={() => onOpenQuickRecord?.('goal', 'savings-goal')}
+          />
+        </StaggerItem>
 
-      {/* 6. Checklist de configuración */}
-      <SetupChecklistCard
-        checklist={view.checklist}
-        dismissing={dismissingChecklist}
-        onOpenStep={key => onCompleteSetup?.(key)}
-        onDismiss={() => void handleDismissChecklist()}
-      />
-    </div>
+        {/* 6. Checklist de configuración */}
+        <StaggerItem>
+          <SetupChecklistCard
+            checklist={view.checklist}
+            dismissing={dismissingChecklist}
+            onOpenStep={key => onCompleteSetup?.(key)}
+            onDismiss={() => void handleDismissChecklist()}
+          />
+        </StaggerItem>
+      </div>
+    </StaggerGroup>
   );
 }

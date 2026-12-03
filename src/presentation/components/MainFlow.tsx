@@ -1,6 +1,10 @@
 'use client';
 import React, { useCallback, useState } from 'react';
 import dynamic from 'next/dynamic';
+import { m } from 'motion/react';
+import { BrandMark } from '@/components/BrandMark';
+import { PageTransition } from '@/components/motion/PageTransition';
+import { SPRING_SMOOTH } from '@/components/motion/presets';
 import { usePersonalProgress } from '../hooks/usePersonalProgress';
 import LoginScreen from './LoginScreen';
 import type { WizardStepNumber } from './OnboardingWizard';
@@ -203,9 +207,10 @@ export default function MainFlow() {
   if (step === 'loading') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
-        <Panel className="w-full max-w-xs items-center gap-2 p-6 text-center">
-          <p className="font-fredoka text-headline-md text-foreground">
-            ez<span className="text-primary">·</span>life
+        <Panel className="w-full max-w-xs items-center gap-3 p-6 text-center">
+          <BrandMark animated className="size-11" />
+          <p className="font-heading text-headline-md text-foreground">
+            ez<span className="text-primary-ink">·</span>life
           </p>
           <p className="text-sm text-muted-foreground">Cargando...</p>
         </Panel>
@@ -221,8 +226,8 @@ export default function MainFlow() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
         <Panel className="w-full max-w-sm items-center gap-4 p-6 text-center">
-          <p className="font-fredoka text-headline-md text-foreground">
-            ez<span className="text-primary">·</span>life
+          <p className="font-heading text-headline-md text-foreground">
+            ez<span className="text-primary-ink">·</span>life
           </p>
           <div className="space-y-1.5">
             <h1 className="text-base font-medium text-foreground">No pudimos sincronizar tu cuenta</h1>
@@ -385,96 +390,115 @@ export default function MainFlow() {
     >
       <div className="space-y-6">
         {!isOnline && (
-          <div role="status">
+          <m.div
+            role="status"
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={SPRING_SMOOTH}
+          >
             <Badge variant="warning" className="h-auto whitespace-normal py-1.5">
               Sin conexión · tus cambios se guardan en este dispositivo.
             </Badge>
-          </div>
+          </m.div>
         )}
 
-        {currentRoute === 'dashboard' && profileId && (
-          <>
-            <Dashboard
+        <PageTransition routeKey={currentRoute}>
+          {currentRoute === 'dashboard' && profileId && (
+            <>
+              <Dashboard
+                userId={profileId}
+                refDate={refDate}
+                onOpenQuickRecord={openQuickRecord}
+                onRegisterPending={openPendingRegistration}
+                onAddCreditLimit={openEditCreditCard}
+                onCompleteSetup={key => void openCompleteSetup(key)}
+                onOpenDebt={target => navigate('finances', { financesTab: 'loans', focus: target })}
+                onTransfer={openTransfer}
+              />
+              {/* Mobile-only navigation shortcuts (not a Summary section, FR-034). */}
+              <MobileRouteLinks onNavigate={navigate} showProgress={progress.visible} />
+            </>
+          )}
+
+          {currentRoute === 'progress' && profileId && <PersonalProgress userId={profileId} />}
+
+          {currentRoute === 'finances' && profileId && (
+            <FinancesScreen
               userId={profileId}
               refDate={refDate}
-              onOpenQuickRecord={openQuickRecord}
-              onRegisterPending={openPendingRegistration}
-              onAddCreditLimit={openEditCreditCard}
-              onCompleteSetup={key => void openCompleteSetup(key)}
-              onOpenDebt={target => navigate('finances', { financesTab: 'loans', focus: target })}
+              initialTab={financesTab}
+              focus={isMovementFocus(focus?.target) ? focus?.target : undefined}
+              loanFocus={isLoanFocus(focus?.target) ? focus?.target : undefined}
+              accountFocus={isAccountFocus(focus?.target) ? focus?.target : undefined}
+              focusNonce={focus?.nonce}
+              onFocusHandled={clearFocus}
+              onNewMovement={() => openQuickRecord('expense')}
               onTransfer={openTransfer}
+              onPayCreditCard={(card) => openTransfer({
+                toAccountId: card.accountId,
+                amountCents: card.owedCents > 0 ? card.owedCents : undefined,
+                description: `Pago de tarjeta ${card.name}`,
+              })}
+              onAddCreditLimit={openEditCreditCard}
+              editAccountId={editAccountTarget?.id}
+              editAccountNonce={editAccountTarget?.nonce}
+              onEditAccountHandled={clearEditAccount}
+              movementsRefreshKey={movementsRefreshKey}
             />
-            {/* Mobile-only navigation shortcuts (not a Summary section, FR-034). */}
-            <MobileRouteLinks onNavigate={navigate} showProgress={progress.visible} />
-          </>
-        )}
+          )}
 
-        {currentRoute === 'progress' && profileId && <PersonalProgress userId={profileId} />}
-        {celebration && progress.visible && <div role="status" className="fixed top-4 left-4 right-4 md:left-auto md:w-80 z-50 bg-card border border-border rounded-xl p-4">
-          <p className="text-sm font-semibold">Un nuevo logro personal</p><button className="text-sm text-primary min-h-11" onClick={() => navigate('progress')}>Ver mi progreso</button>
-        </div>}
+          {currentRoute === 'shared-space' && profileId && (
+            <div className="space-y-4">
+              <h2 className="font-heading text-headline-lg-mobile md:text-headline-lg text-foreground">Espacio compartido</h2>
+              <SharedSpaceScreen
+                userId={profileId}
+                refreshKey={sharedSpacesRefreshKey}
+                onCreate={() => setShowSharedSpaceCreate(true)}
+                onJoin={() => setShowSharedSpaceJoin(true)}
+                onAddMovement={(spaceId, members) => setAddMovementTarget({ spaceId, members })}
+              />
+            </div>
+          )}
 
-        {currentRoute === 'finances' && profileId && (
-          <FinancesScreen
-            userId={profileId}
-            refDate={refDate}
-            initialTab={financesTab}
-            focus={isMovementFocus(focus?.target) ? focus?.target : undefined}
-            loanFocus={isLoanFocus(focus?.target) ? focus?.target : undefined}
-            accountFocus={isAccountFocus(focus?.target) ? focus?.target : undefined}
-            focusNonce={focus?.nonce}
-            onFocusHandled={clearFocus}
-            onNewMovement={() => openQuickRecord('expense')}
-            onTransfer={openTransfer}
-            onPayCreditCard={(card) => openTransfer({
-              toAccountId: card.accountId,
-              amountCents: card.owedCents > 0 ? card.owedCents : undefined,
-              description: `Pago de tarjeta ${card.name}`,
-            })}
-            onAddCreditLimit={openEditCreditCard}
-            editAccountId={editAccountTarget?.id}
-            editAccountNonce={editAccountTarget?.nonce}
-            onEditAccountHandled={clearEditAccount}
-            movementsRefreshKey={movementsRefreshKey}
-          />
-        )}
-
-        {currentRoute === 'shared-space' && profileId && (
-          <div className="space-y-4">
-            <h2 className="font-fredoka text-headline-lg-mobile md:text-headline-lg text-foreground">Espacio compartido</h2>
-            <SharedSpaceScreen
+          {currentRoute === 'control' && profileId && (
+            <ControlPage
               userId={profileId}
-              refreshKey={sharedSpacesRefreshKey}
-              onCreate={() => setShowSharedSpaceCreate(true)}
-              onJoin={() => setShowSharedSpaceJoin(true)}
-              onAddMovement={(spaceId, members) => setAddMovementTarget({ spaceId, members })}
+              onOpenQuickRecord={openQuickRecord}
+              onOpenProgress={() => navigate('progress')}
+              focus={isControlFocus(focus?.target) ? focus?.target : undefined}
+              focusNonce={focus?.nonce}
+              onFocusHandled={clearFocus}
             />
-          </div>
-        )}
+          )}
 
-        {currentRoute === 'control' && profileId && (
-          <ControlPage
-            userId={profileId}
-            onOpenQuickRecord={openQuickRecord}
-            onOpenProgress={() => navigate('progress')}
-            focus={isControlFocus(focus?.target) ? focus?.target : undefined}
-            focusNonce={focus?.nonce}
-            onFocusHandled={clearFocus}
-          />
-        )}
+          {currentRoute === 'settings' && profileId && (
+            <>
+              <MobileRouteLinks onNavigate={navigate} showProgress={progress.visible} />
+              <SettingsScreen
+                userId={profileId}
+                onCompleteSetup={() => void openCompleteSetup()}
+                onReplayTour={handleReplayTour}
+                onLogout={resetSession}
+                accountName={accountName}
+                accountEmail={accountEmail}
+              />
+            </>
+          )}
+        </PageTransition>
 
-        {currentRoute === 'settings' && profileId && (
-          <>
-            <MobileRouteLinks onNavigate={navigate} showProgress={progress.visible} />
-            <SettingsScreen
-              userId={profileId}
-              onCompleteSetup={() => void openCompleteSetup()}
-              onReplayTour={handleReplayTour}
-              onLogout={resetSession}
-              accountName={accountName}
-              accountEmail={accountEmail}
-            />
-          </>
+        {celebration && progress.visible && (
+          <m.div
+            role="status"
+            initial={{ opacity: 0, y: -12, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={SPRING_SMOOTH}
+            className="fixed top-4 left-4 right-4 z-50 rounded-card border border-border bg-card p-4 shadow-dialog md:left-auto md:w-80"
+          >
+            <p className="text-sm font-semibold text-foreground">Un nuevo logro personal</p>
+            <button className="min-h-11 text-sm font-medium text-primary-ink" onClick={() => navigate('progress')}>
+              Ver mi progreso
+            </button>
+          </m.div>
         )}
       </div>
 

@@ -19,7 +19,7 @@ export default function TermsPage() {
         <div className="mx-auto flex h-16 max-w-3xl items-center justify-between px-4 md:px-6">
           <Link href="/" className="inline-flex min-h-11 items-center gap-2.5 rounded-full pr-2">
             <BrandMark />
-            <span className="font-fredoka text-headline-md font-semibold text-foreground">
+            <span className="font-heading text-headline-md font-semibold text-foreground">
               ez<span className="text-primary">·</span>life
             </span>
           </Link>
@@ -35,7 +35,7 @@ export default function TermsPage() {
 
       <main className="mx-auto max-w-3xl space-y-8 px-4 py-10 md:px-6 md:py-14">
         <header className="space-y-2">
-          <h1 className="font-fredoka text-display-hero-mobile text-foreground md:text-headline-lg">
+          <h1 className="font-heading text-display-hero-mobile text-foreground md:text-headline-lg">
             Términos de servicio
           </h1>
           <p className="text-sm text-muted-foreground">Última actualización: 27 de noviembre de 2026</p>
@@ -43,7 +43,7 @@ export default function TermsPage() {
 
         <div className="space-y-6 rounded-card bg-card p-6 text-body-md leading-relaxed text-muted-foreground shadow-card md:p-8">
           <section className="space-y-2">
-            <h2 className="font-fredoka text-headline-sm text-foreground">1. Aceptación y naturaleza del servicio</h2>
+            <h2 className="font-heading text-headline-sm text-foreground">1. Aceptación y naturaleza del servicio</h2>
             <p>
               Al acceder y usar <strong className="font-medium text-foreground">ez-life</strong>, aceptas estos términos de servicio. ez-life es una herramienta digital de apoyo para registrar y organizar tus finanzas personales y familiares, hábitos, tareas y metas.
             </p>
@@ -53,28 +53,28 @@ export default function TermsPage() {
           </section>
 
           <section className="space-y-2">
-            <h2 className="font-fredoka text-headline-sm text-foreground">2. Cuenta y acceso</h2>
+            <h2 className="font-heading text-headline-sm text-foreground">2. Cuenta y acceso</h2>
             <p>
               El acceso inicial se realiza mediante autenticación OAuth (Google o GitHub). Eres responsable de mantener segura la cuenta de tu proveedor y de utilizar la opción de borrado local si abres la aplicación en un dispositivo compartido.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="font-fredoka text-headline-sm text-foreground">3. Uso aceptable</h2>
+            <h2 className="font-heading text-headline-sm text-foreground">3. Uso aceptable</h2>
             <p>
               Te comprometes a utilizar la plataforma únicamente para fines lícitos y a no intentar acceder a cuentas ajenas, eludir controles de seguridad, interferir con la sincronización ni automatizar tráfico abusivo contra el servicio.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="font-fredoka text-headline-sm text-foreground">4. Operación offline y disponibilidad</h2>
+            <h2 className="font-heading text-headline-sm text-foreground">4. Operación offline y disponibilidad</h2>
             <p>
               Aunque ez-life está diseñada para operar sin conexión en tu navegador, recomendamos exportar copias periódicas de tu historial (CSV o PDF) y mantener sincronizada tu cuenta cuando dispongas de internet. El servicio se ofrece tal cual y según disponibilidad.
             </p>
           </section>
 
           <section className="space-y-2">
-            <h2 className="font-fredoka text-headline-sm text-foreground">5. Privacidad y ley aplicable</h2>
+            <h2 className="font-heading text-headline-sm text-foreground">5. Privacidad y ley aplicable</h2>
             <p>
               El tratamiento de tus datos se rige por nuestra{' '}
               <Link href="/privacidad" className="underline underline-offset-4 hover:text-foreground">

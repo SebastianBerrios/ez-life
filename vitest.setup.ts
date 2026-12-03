@@ -1,6 +1,9 @@
 import 'fake-indexeddb/auto';
 import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/react';
+import { MotionGlobalConfig } from 'motion/react';
+
+MotionGlobalConfig.skipAnimations = true;
 
 // The suite creates one jsdom per file and runs files in parallel; under that
 // load the 1s default of findBy*/waitFor made otherwise-correct async tests

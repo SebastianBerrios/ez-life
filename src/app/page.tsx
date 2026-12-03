@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { BrandMark } from '@/components/BrandMark';
 import { LandingSessionCta } from '@/components/LandingSessionCta';
+import { LandingReveal } from '@/components/motion/LandingReveal';
 import { ThemeToggle } from '@/presentation/components/ThemeToggle';
 
 const siteUrl = (
@@ -141,15 +142,15 @@ export default function LandingPage() {
       />
 
       {/* Sticky Header */}
-      <header className="sticky top-0 z-40 border-b border-border/60 bg-background/90 backdrop-blur-md">
+      <header className="sticky top-0 z-40 border-b border-border/70 bg-background/80 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-5xl items-center justify-between gap-3 px-4 md:px-6">
           <Link
             href="/"
             className="inline-flex min-h-11 items-center gap-2.5 rounded-full pr-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <BrandMark />
-            <span className="font-fredoka text-headline-md font-semibold tracking-tight text-foreground">
-              ez<span className="text-primary">·</span>life
+            <BrandMark animated />
+            <span className="font-heading text-headline-md font-semibold tracking-tight text-foreground">
+              ez<span className="text-primary-ink">·</span>life
             </span>
           </Link>
 
@@ -181,21 +182,25 @@ export default function LandingPage() {
         </div>
       </header>
 
-      <main>
+      <main className="relative overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-36 left-1/2 size-[620px] -translate-x-1/2 rounded-full bg-primary/10 blur-3xl dark:bg-primary/[0.06]"
+        />
         {/* Hero */}
-        <section className="mx-auto grid max-w-5xl items-center gap-10 px-4 pt-12 pb-16 md:grid-cols-12 md:px-6 md:pt-20 md:pb-24">
-          <div className="space-y-6 md:col-span-7">
+        <section className="relative mx-auto grid max-w-5xl items-center gap-10 px-4 pt-12 pb-16 md:grid-cols-12 md:px-6 md:pt-20 md:pb-24">
+          <LandingReveal className="space-y-6 md:col-span-7">
             <span className="inline-flex items-center gap-2 rounded-full bg-pill-savings px-3.5 py-1.5 text-xs font-semibold text-pill-savings-foreground">
               <WifiOff className="size-3.5" aria-hidden="true" />
               Finanzas personales y familiares · Offline-first
             </span>
 
-            <h1 className="font-fredoka text-display-hero-mobile leading-[1.08] tracking-tight text-foreground md:text-5xl">
+            <h1 className="font-heading text-display-hero-mobile leading-[1.08] tracking-tight text-foreground md:text-5xl">
               Tus finanzas, hábitos y metas, incluso sin internet.
             </h1>
 
             <p className="max-w-xl text-body-lg text-muted-foreground">
-              Controla tus ingresos, gastos, cuentas, préstamos y regla 50/30/20 en una app cálida, rápida y sin ruido. Hecha para el día a día en soles (S/) y pensada para funcionar aunque te quedes sin señal.
+              Controla tus ingresos, gastos, cuentas, préstamos y regla 50/30/20 en una app serena, rápida y sin ruido. Hecha para el día a día en soles (S/) y pensada para funcionar aunque te quedes sin señal.
             </p>
 
             <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -207,13 +212,13 @@ export default function LandingPage() {
                 Ver cómo funciona
               </a>
             </div>
-          </div>
+          </LandingReveal>
 
           {/* Honest illustrative preview card */}
-          <div className="md:col-span-5">
+          <LandingReveal delay={0.08} className="md:col-span-5">
             <div
               aria-label="Vista de ejemplo del resumen de ez-life"
-              className="space-y-4 rounded-card bg-card p-6 shadow-card"
+              className="space-y-4 rounded-card border border-border/80 bg-card p-6 shadow-card dark:border-border"
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-muted-foreground">Vista de ejemplo · Resumen</span>
@@ -225,7 +230,7 @@ export default function LandingPage() {
 
               <div className="space-y-1">
                 <p className="text-sm text-muted-foreground">Balance del mes</p>
-                <p className="font-fredoka text-4xl font-semibold tabular-nums text-foreground">S/ 2,450.00</p>
+                <p className="font-heading text-4xl font-semibold tabular-nums text-foreground">S/ 2,450.00</p>
                 <p className="text-xs text-muted-foreground">Entró S/ 4,200.00 · Salió S/ 1,750.00</p>
               </div>
 
@@ -258,7 +263,7 @@ export default function LandingPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </LandingReveal>
         </section>
 
         {/* How it works */}
@@ -266,7 +271,7 @@ export default function LandingPage() {
           <div className="mx-auto max-w-5xl space-y-10 px-4 md:px-6">
             <div className="max-w-2xl space-y-2">
               <p className="text-sm font-medium text-success">Cómo funciona</p>
-              <h2 className="font-fredoka text-headline-lg-mobile text-foreground md:text-headline-lg">
+              <h2 className="font-heading text-headline-lg-mobile text-foreground md:text-headline-lg">
                 Claridad financiera en tres pasos simples
               </h2>
               <p className="text-body-md text-muted-foreground">
@@ -275,13 +280,15 @@ export default function LandingPage() {
             </div>
 
             <ol className="grid gap-4 md:grid-cols-3">
-              {STEPS.map(step => (
-                <li key={step.number} className="flex flex-col gap-3 rounded-card bg-card p-6 shadow-card">
-                  <span className="inline-flex size-10 items-center justify-center rounded-full bg-pill-savings font-fredoka text-sm font-semibold text-pill-savings-foreground">
-                    {step.number}
-                  </span>
-                  <h3 className="font-fredoka text-headline-sm text-foreground">{step.title}</h3>
-                  <p className="text-body-md text-muted-foreground">{step.description}</p>
+              {STEPS.map((step, index) => (
+                <li key={step.number} className="h-full">
+                  <LandingReveal delay={index * 0.05} className="flex h-full flex-col gap-3 rounded-card border border-border/80 bg-card p-6 shadow-card transition-all duration-200 hover:border-border-strong dark:border-border">
+                    <span className="inline-flex size-10 items-center justify-center rounded-full bg-pill-savings font-heading text-sm font-semibold text-pill-savings-foreground">
+                      {step.number}
+                    </span>
+                    <h3 className="font-heading text-headline-sm text-foreground">{step.title}</h3>
+                    <p className="text-body-md text-muted-foreground">{step.description}</p>
+                  </LandingReveal>
                 </li>
               ))}
             </ol>
@@ -292,34 +299,37 @@ export default function LandingPage() {
         <section id="funciones" className="mx-auto max-w-5xl space-y-10 px-4 py-16 md:px-6 md:py-20">
           <div className="max-w-2xl space-y-2">
             <p className="text-sm font-medium text-success">Todo lo que incluye</p>
-            <h2 className="font-fredoka text-headline-lg-mobile text-foreground md:text-headline-lg">
+            <h2 className="font-heading text-headline-lg-mobile text-foreground md:text-headline-lg">
               Diseñada para tu dinero real y tus hábitos diarios
             </h2>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map(({ icon: Icon, title, description }) => (
-              <article key={title} className="flex flex-col gap-3 rounded-card bg-card p-6 shadow-card">
-                <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-full bg-surface-2 text-success">
-                  <Icon className="size-5" />
-                </span>
-                <h3 className="font-fredoka text-headline-sm text-foreground">{title}</h3>
-                <p className="text-body-md text-muted-foreground">{description}</p>
-              </article>
+            {FEATURES.map(({ icon: Icon, title, description }, index) => (
+              <LandingReveal key={title} delay={(index % 3) * 0.04} className="h-full">
+                <article className="flex h-full flex-col gap-3 rounded-card border border-border/80 bg-card p-6 shadow-card transition-all duration-200 hover:-translate-y-0.5 hover:border-border-strong dark:border-border">
+                  <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-full bg-surface-2 text-success">
+                    <Icon className="size-5" />
+                  </span>
+                  <h3 className="font-heading text-headline-sm text-foreground">{title}</h3>
+                  <p className="text-body-md text-muted-foreground">{description}</p>
+                </article>
+              </LandingReveal>
             ))}
           </div>
         </section>
 
         {/* Privacy & Trust */}
         <section id="privacidad" className="mx-auto max-w-5xl px-4 pb-16 md:px-6 md:pb-20">
-          <div className="rounded-card bg-card p-6 shadow-card md:p-10">
+          <LandingReveal>
+            <div className="rounded-card border border-border/80 bg-card p-6 shadow-card dark:border-border md:p-10">
             <div className="grid items-center gap-6 md:grid-cols-12">
               <div className="space-y-3 md:col-span-8">
                 <span className="inline-flex items-center gap-2 rounded-full bg-pill-needs px-3 py-1 text-xs font-semibold text-pill-needs-foreground">
                   <ShieldCheck className="size-3.5" aria-hidden="true" />
                   Privacidad y control total
                 </span>
-                <h2 className="font-fredoka text-headline-lg-mobile text-foreground md:text-headline-lg">
+                <h2 className="font-heading text-headline-lg-mobile text-foreground md:text-headline-lg">
                   Tu información financiera es solo tuya
                 </h2>
                 <p className="text-body-md text-muted-foreground">
@@ -341,7 +351,8 @@ export default function LandingPage() {
                 </Link>
               </div>
             </div>
-          </div>
+            </div>
+          </LandingReveal>
         </section>
 
         {/* FAQ */}
@@ -349,15 +360,15 @@ export default function LandingPage() {
           <div className="mx-auto max-w-3xl space-y-8 px-4 md:px-6">
             <div className="space-y-2 text-center">
               <p className="text-sm font-medium text-success">Preguntas frecuentes</p>
-              <h2 className="font-fredoka text-headline-lg-mobile text-foreground md:text-headline-lg">
+              <h2 className="font-heading text-headline-lg-mobile text-foreground md:text-headline-lg">
                 Resolvemos tus dudas antes de empezar
               </h2>
             </div>
 
             <div className="space-y-3">
               {FAQS.map(item => (
-                <details key={item.question} className="group rounded-card bg-card px-5 py-2 shadow-card">
-                  <summary className="flex min-h-11 list-none items-center justify-between gap-4 py-2 font-fredoka text-base font-medium text-foreground [&::-webkit-details-marker]:hidden">
+                <details key={item.question} className="group rounded-card border border-border/80 bg-card px-5 py-2 shadow-card dark:border-border">
+                  <summary className="flex min-h-11 list-none items-center justify-between gap-4 py-2 font-heading text-base font-medium text-foreground [&::-webkit-details-marker]:hidden">
                     <span>{item.question}</span>
                     <ChevronDown
                       className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
@@ -373,17 +384,19 @@ export default function LandingPage() {
 
         {/* Final CTA */}
         <section className="mx-auto max-w-3xl px-4 py-16 text-center md:px-6 md:py-20">
-          <div className="space-y-5 rounded-card bg-card p-8 shadow-card md:p-12">
-            <h2 className="font-fredoka text-headline-lg-mobile text-foreground md:text-headline-lg">
-              Empieza a ordenar tu mes hoy mismo
-            </h2>
-            <p className="mx-auto max-w-lg text-body-md text-muted-foreground">
-              Entra con tu cuenta de Google o GitHub, configura tus cuentas en 2 minutos y lleva el control de tu dinero incluso sin señal.
-            </p>
-            <div className="flex justify-center pt-1">
-              <LandingSessionCta variant="primary" />
+          <LandingReveal>
+            <div className="space-y-5 rounded-card border border-border/80 bg-card p-8 shadow-card dark:border-border md:p-12">
+              <h2 className="font-heading text-headline-lg-mobile text-foreground md:text-headline-lg">
+                Empieza a ordenar tu mes hoy mismo
+              </h2>
+              <p className="mx-auto max-w-lg text-body-md text-muted-foreground">
+                Entra con tu cuenta de Google o GitHub, configura tus cuentas en 2 minutos y lleva el control de tu dinero incluso sin señal.
+              </p>
+              <div className="flex justify-center pt-1">
+                <LandingSessionCta variant="primary" />
+              </div>
             </div>
-          </div>
+          </LandingReveal>
         </section>
       </main>
 
@@ -392,7 +405,7 @@ export default function LandingPage() {
         <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row md:px-6">
           <div className="flex items-center gap-2.5">
             <BrandMark className="size-7 rounded-lg" />
-            <span className="font-fredoka font-semibold text-foreground">ez·life</span>
+            <span className="font-heading font-semibold text-foreground">ez·life</span>
             <span aria-hidden="true">·</span>
             <span>Finanzas, hábitos y metas</span>
           </div>

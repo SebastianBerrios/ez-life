@@ -1,8 +1,10 @@
 "use client"
 
 import * as React from "react"
+import { m } from "motion/react"
 import { ChevronDown } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { SPRING_SMOOTH } from "@/components/motion/presets"
 
 export interface CollapsibleSectionProps {
   title: React.ReactNode
@@ -51,8 +53,8 @@ export function CollapsibleSection({
       data-testid={testId}
       className={cn(
         variant === "panel"
-          ? "rounded-card bg-card text-card-foreground shadow-card"
-          : "rounded-2xl bg-surface-2/60 text-foreground",
+          ? "rounded-card border border-border/80 bg-card text-card-foreground shadow-card dark:border-border"
+          : "rounded-2xl border border-border/60 bg-surface-2/60 text-foreground",
         className
       )}
     >
@@ -71,7 +73,7 @@ export function CollapsibleSection({
         <span className="flex min-w-0 items-center gap-3">
           {icon !== undefined && (
             <span
-              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-muted-foreground"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface-2 text-primary-ink"
               aria-hidden="true"
             >
               {icon}
@@ -82,7 +84,7 @@ export function CollapsibleSection({
               className={cn(
                 "truncate",
                 variant === "panel"
-                  ? "font-fredoka text-headline-sm text-foreground"
+                  ? "font-heading text-headline-sm text-foreground"
                   : "text-sm font-medium text-foreground"
               )}
             >
@@ -103,7 +105,7 @@ export function CollapsibleSection({
           )}
           <ChevronDown
             className={cn(
-              "size-4 text-muted-foreground transition-transform duration-200 motion-reduce:transition-none",
+              "size-4 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
               isOpen && "rotate-180"
             )}
             aria-hidden="true"
@@ -111,15 +113,18 @@ export function CollapsibleSection({
         </span>
       </button>
       {isOpen && (
-        <div
+        <m.div
           id={contentId}
           data-slot="collapsible-content"
+          initial={{ opacity: 0, y: -4 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={SPRING_SMOOTH}
           className={cn(
             variant === "panel" ? "px-5 pt-1 pb-5" : "px-4 pt-1 pb-4"
           )}
         >
           {children}
-        </div>
+        </m.div>
       )}
     </section>
   )
