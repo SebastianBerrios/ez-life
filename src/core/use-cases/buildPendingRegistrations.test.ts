@@ -82,45 +82,45 @@ const baseInput = (overrides: Partial<Parameters<typeof buildPendingRegistration
 describe('buildPendingRegistrations', () => {
   it('exposes the exact lead-day windows', () => {
     expect(REGISTRATION_LEAD_DAYS).toEqual({
-      income: 0,
-      recurrence: 0,
-      installment: 3,
-      card: 3,
+      income: 7,
+      recurrence: 7,
+      installment: 7,
+      card: 7,
     });
   });
 
-  it('respects appearance windows: 0 days for income/recurrence, 3 days for installment/card', () => {
-    // today = Nov 10
+  it('respects 7-day appearance windows for income, recurrence, installment and card', () => {
+    // today = Nov 10 -> items due up to Nov 17 are visible, Nov 18+ are hidden
     const res = buildPendingRegistrations(baseInput({
       today: new Date(2026, 10, 10),
       incomeSources: [
-        baseIncome({ id: 'inc-today', pay_day: 10 }),
-        baseIncome({ id: 'inc-future', pay_day: 11 }),
+        baseIncome({ id: 'inc-in', pay_day: 17 }),
+        baseIncome({ id: 'inc-out', pay_day: 18 }),
       ],
       rules: [
-        baseRule({ id: 'r-today', day_of_month: 10, description: 'Internet' }),
-        baseRule({ id: 'r-future', day_of_month: 11, description: 'Netflix' }),
+        baseRule({ id: 'r-in', day_of_month: 17, description: 'Internet' }),
+        baseRule({ id: 'r-out', day_of_month: 18, description: 'Netflix' }),
       ],
       loans: [
-        baseLoan({ id: 'l-in', lender_name: 'BCP', payment_day: 13 }),   // 13 - 3 = 10 -> visible
-        baseLoan({ id: 'l-out', lender_name: 'Caja', payment_day: 14 }), // 14 - 3 = 11 -> hidden
+        baseLoan({ id: 'l-in', lender_name: 'BCP', payment_day: 17 }),
+        baseLoan({ id: 'l-out', lender_name: 'Caja', payment_day: 18 }),
       ],
       accounts: [
-        baseCard({ id: 'c-in', name: 'BBVA', payment_day: 13 }),
-        baseCard({ id: 'c-out', name: 'Interbank', payment_day: 14 }),
+        baseCard({ id: 'c-in', name: 'BBVA', payment_day: 17 }),
+        baseCard({ id: 'c-out', name: 'Interbank', payment_day: 18 }),
       ],
       cardOwed: { 'c-in': 80000, 'c-out': 50000 },
     }));
 
     expect(res.map(item => item.key)).toEqual([
-      'income:inc-today:2026-11',
-      'recurrence:r-today:2026-11',
       'card:c-in:2026-11',
+      'income:inc-in:2026-11',
       'installment:l-in:2026-11',
+      'recurrence:r-in:2026-11',
     ]);
-    expect(res.find(i => i.key === 'income:inc-today:2026-11')).toMatchObject({ title: 'Sueldo', amount: 300000, day: 10, overdue: false });
-    expect(res.find(i => i.key === 'installment:l-in:2026-11')).toMatchObject({ title: 'Cuota de BCP', amount: 100000, day: 13, overdue: false });
-    expect(res.find(i => i.key === 'card:c-in:2026-11')).toMatchObject({ title: 'Pagar tarjeta BBVA', amount: 80000, day: 13, overdue: false });
+    expect(res.find(i => i.key === 'income:inc-in:2026-11')).toMatchObject({ title: 'Sueldo', amount: 300000, day: 17, overdue: false });
+    expect(res.find(i => i.key === 'installment:l-in:2026-11')).toMatchObject({ title: 'Cuota de BCP', amount: 100000, day: 17, overdue: false });
+    expect(res.find(i => i.key === 'card:c-in:2026-11')).toMatchObject({ title: 'Pagar tarjeta BBVA', amount: 80000, day: 17, overdue: false });
   });
 
   it('clamps days 29–31 to the last day of short months and clamps lead days to day 1', () => {
@@ -215,7 +215,7 @@ describe('buildPendingRegistrations', () => {
     expect(dec[0].key).toBe('recurrence:r1:2026-12');
   });
 
-  it('excludes settled loans, income already received this month, items without day, cards with owed 0, and marks overdue items', () => {
+  it('excludes settled loans, income already received this month, loans/cards without day, cards with owed 0, includes unscheduled income, and marks overdue items', () => {
     const res = buildPendingRegistrations(baseInput({
       today: new Date(2026, 10, 15),
       incomeSources: [
@@ -243,6 +243,7 @@ describe('buildPendingRegistrations', () => {
     expect(res).toEqual([
       { key: 'income:inc-overdue:2026-11', kind: 'income', refId: 'inc-overdue', title: 'Freelance', amount: 300000, day: 3, overdue: true },
       { key: 'recurrence:r-today:2026-11', kind: 'recurrence', refId: 'r-today', title: 'Agua', amount: 8000, day: 15, overdue: false },
+      { key: 'income:inc-noday:2026-11', kind: 'income', refId: 'inc-noday', title: 'Sueldo', amount: 300000, day: undefined, overdue: false },
     ]);
   });
 });

@@ -16,8 +16,8 @@ beforeEach(async () => {
   await db.open();
 });
 
-describe('SettingsScreen — 5 collapsible sections and top quick access (spec 014)', () => {
-  it('shows Completar configuración and Ver tutorial visible at the top above 5 collapsed sections', async () => {
+describe('SettingsScreen — 4 global collapsible sections and top quick access (spec 021)', () => {
+  it('shows Completar configuración and Ver tutorial visible at the top above 4 collapsed global sections (without Cuentas e ingresos)', async () => {
     const user = userEvent.setup();
     const onCompleteSetup = vi.fn();
     const onReplayTour = vi.fn();
@@ -36,13 +36,14 @@ describe('SettingsScreen — 5 collapsible sections and top quick access (spec 0
     expect(onCompleteSetup).toHaveBeenCalledTimes(1);
     expect(onReplayTour).toHaveBeenCalledTimes(1);
 
-    for (const title of ['Perfil', 'Cuentas e ingresos', 'Notificaciones', 'Apariencia', 'Datos y exportación']) {
+    expect(screen.queryByRole('button', { name: /Cuentas e ingresos/i })).not.toBeInTheDocument();
+    for (const title of ['Perfil', 'Notificaciones', 'Apariencia', 'Datos y exportación']) {
       const trigger = screen.getByRole('button', { name: new RegExp(title, 'i') });
       expect(trigger).toHaveAttribute('aria-expanded', 'false');
     }
   });
 
-  it('allows keeping multiple sections open simultaneously', async () => {
+  it('opens Perfil and allows keeping multiple sections open simultaneously', async () => {
     const user = userEvent.setup();
     render(<SettingsScreen userId="u" accountName="Ana Pérez" accountEmail="ana@example.test" />);
 
@@ -100,33 +101,6 @@ describe('SettingsScreen — 5 collapsible sections and top quick access (spec 0
     await waitFor(async () => expect((await db.profiles.get('u'))?.gamification_enabled).toBe(false));
     await user.click(toggle);
     await waitFor(async () => expect((await db.profiles.get('u'))?.gamification_enabled).toBe(true));
-  });
-
-  it('auto-opens Cuentas e ingresos when focus arrives from ⌘K and reveals the account', async () => {
-    const account = await new LocalPaymentAccountRepository().save({ id: '', user_id: 'u', name: 'BCP Débito', kind: 'debit', opening_balance: 0 });
-    const onFocusHandled = vi.fn();
-    render(<SettingsScreen userId="u" focus={{ kind: 'account', id: account.id }} focusNonce={1} onFocusHandled={onFocusHandled} />);
-
-    expect(screen.getByRole('button', { name: /Cuentas e ingresos/i })).toHaveAttribute('aria-expanded', 'true');
-    const row = await screen.findByTestId(`account-${account.id}`);
-    await waitFor(() => expect(row).toHaveAttribute('data-reveal', 'true'));
-    expect(row).toHaveFocus();
-    expect(onFocusHandled).toHaveBeenCalledTimes(1);
-  });
-
-  it('auto-opens Cuentas e ingresos when editAccountId is provided', async () => {
-    const card = await new LocalPaymentAccountRepository().save({
-      id: '',
-      user_id: 'u',
-      name: 'Visa',
-      kind: 'credit',
-      opening_balance: 0,
-      credit_limit: 500000,
-    });
-    render(<SettingsScreen userId="u" editAccountId={card.id} editAccountNonce={1} />);
-
-    expect(screen.getByRole('button', { name: /Cuentas e ingresos/i })).toHaveAttribute('aria-expanded', 'true');
-    expect(await screen.findByRole('dialog')).toBeInTheDocument();
   });
 
   it('wipes local device data and calls onLogout only after ConfirmDialog confirmation (spec 015 FR-009)', async () => {

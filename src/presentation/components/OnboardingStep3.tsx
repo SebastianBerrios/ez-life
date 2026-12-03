@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { uuidv7 } from 'uuidv7';
 import { LocalOnboardingRepository } from '../../infrastructure/repositories/local/LocalOnboardingRepository';
+import { LocalPaymentAccountRepository } from '../../infrastructure/repositories/local/LocalPaymentAccountRepository';
+import { centsToAmountInput } from '../../core/use-cases/addQuickAmount';
 import { parseMoney } from '../../core/use-cases/parseMoney';
 import { parseDayOfMonth } from '../../core/use-cases/parseDayOfMonth';
 import { formatMoney } from '../../core/use-cases/formatMoney';
@@ -17,6 +19,8 @@ import { Panel, PanelBody, PanelHeader } from '@/components/ui/panel';
 interface Props {
   profileId: string;
   onComplete: () => void;
+  mode?: 'setup' | 'settings';
+  onBack?: () => void;
 }
 
 interface CardRowState {
@@ -56,11 +60,39 @@ function tryParseDay(text: string): number | undefined {
   }
 }
 
-export default function OnboardingStep3({ profileId, onComplete }: Props) {
+export default function OnboardingStep3({ profileId, onComplete, mode = 'setup', onBack }: Props) {
   const [cards, setCards] = useState<CardRowState[]>([createEmptyCard()]);
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!profileId || mode !== 'settings') return;
+    let cancelled = false;
+    const loadExisting = async () => {
+      try {
+        const accounts = await new LocalPaymentAccountRepository().getAll(profileId);
+        if (cancelled) return;
+        const existingCards = accounts
+          .filter(a => !a.deleted_at && !a.archived && a.kind === 'credit')
+          .map(card => ({
+            id: card.id,
+            name: card.name,
+            creditLimitText: card.credit_limit !== undefined ? centsToAmountInput(card.credit_limit) : '',
+            consumedText: centsToAmountInput(Math.max(0, -card.opening_balance)),
+            closingDayText: card.closing_day !== undefined ? String(card.closing_day) : '',
+            paymentDayText: card.payment_day !== undefined ? String(card.payment_day) : '',
+          }));
+        if (existingCards.length > 0) {
+          setCards(existingCards);
+        }
+      } catch {
+        // Ignore read failures on preload
+      }
+    };
+    void loadExisting();
+    return () => { cancelled = true; };
+  }, [profileId, mode]);
 
   const updateCard = (id: string, patch: Partial<CardRowState>) => {
     setCards(prev => prev.map(row => (row.id === id ? { ...row, ...patch } : row)));
@@ -141,7 +173,12 @@ export default function OnboardingStep3({ profileId, onComplete }: Props) {
 
     setIsSubmitting(true);
     try {
-      await new LocalOnboardingRepository().saveCards(profileId, parsed);
+      const repo = new LocalOnboardingRepository();
+      if (mode === 'settings') {
+        await repo.saveCards(profileId, parsed, undefined, { updateExisting: true });
+      } else {
+        await repo.saveCards(profileId, parsed);
+      }
       onComplete();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'No se pudieron guardar tus tarjetas.');
@@ -310,9 +347,16 @@ export default function OnboardingStep3({ profileId, onComplete }: Props) {
             {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
 
             <div className="space-y-2 pt-2">
-              <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
-                {isSubmitting ? 'Guardando...' : 'Guardar tarjetas y continuar'}
-              </Button>
+              <div className="flex gap-2">
+                {onBack && (
+                  <Button type="button" variant="outline" size="lg" disabled={isSubmitting} onClick={onBack}>
+                    Anterior
+                  </Button>
+                )}
+                <Button type="submit" size="lg" loading={isSubmitting} disabled={isSubmitting} className="flex-1">
+                  {isSubmitting ? 'Guardando...' : 'Guardar tarjetas y continuar'}
+                </Button>
+              </div>
               <Button
                 type="button"
                 variant="secondary"

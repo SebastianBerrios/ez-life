@@ -57,9 +57,7 @@ export default function PaymentAccountForm({ userId, existing, onSaved, onCancel
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const creditLimitIsEssential = !existing && kind === 'credit';
-  const hasOpeningBalance = openingBalance.trim() !== '' && openingBalance.trim() !== '0' && openingBalance.trim() !== '0.00';
   const activeAdvancedCount = countActiveFields([
-    hasOpeningBalance,
     Boolean(existing && kind === 'credit' && creditLimit.trim() !== ''),
     kind === 'credit' && closingDay.trim() !== '',
     kind === 'credit' && paymentDay.trim() !== '',
@@ -78,7 +76,6 @@ export default function PaymentAccountForm({ userId, existing, onSaved, onCancel
       let parsedClosingDay: number | undefined;
       let parsedPaymentDay: number | undefined;
 
-      inAdvancedStep = true;
       parsedOpening = parseOpeningBalance(openingBalance, kind);
       if (kind === 'credit') {
         inAdvancedStep = !creditLimitIsEssential;
@@ -164,6 +161,27 @@ export default function PaymentAccountForm({ userId, existing, onSaved, onCancel
           </Select>
         </div>
 
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <Label htmlFor="account-opening-balance">Saldo inicial</Label>
+            <span className="text-xs text-muted-foreground">Opcional</span>
+          </div>
+          <div className="relative">
+            <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground" aria-hidden="true">{currencySymbol(currency)}</span>
+            <Input
+              id="account-opening-balance"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              className={currency === 'USD' ? 'pl-11' : 'pl-9'}
+              placeholder="0.00"
+              value={openingBalance}
+              onChange={event => setOpeningBalance(event.target.value.replace(/[^0-9.,-]/g, ''))}
+            />
+          </div>
+          {kind === 'credit' && <p className="text-body-sm text-muted-foreground">Si ya debes algo en esta tarjeta, escríbelo en negativo (ej. -300.00).</p>}
+        </div>
+
         {creditLimitIsEssential && (
           <div className="space-y-2">
             <Label htmlFor="account-credit-limit">Línea de crédito</Label>
@@ -183,52 +201,34 @@ export default function PaymentAccountForm({ userId, existing, onSaved, onCancel
           </div>
         )}
 
-        <CollapsibleSection
-          variant="inline"
-          title={moreOptionsLabel}
-          open={advancedOpen}
-          onOpenChange={setAdvancedOpen}
-          testId="account-more-options"
-        >
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="account-opening-balance">Saldo inicial</Label>
-              <div className="relative">
-                <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground" aria-hidden="true">{currencySymbol(currency)}</span>
-                <Input
-                  id="account-opening-balance"
-                  type="text"
-                  inputMode="decimal"
-                  autoComplete="off"
-                  className={currency === 'USD' ? 'pl-11' : 'pl-9'}
-                  placeholder="0.00"
-                  value={openingBalance}
-                  onChange={event => setOpeningBalance(event.target.value.replace(/[^0-9.,-]/g, ''))}
-                />
-              </div>
-              {kind === 'credit' && <p className="text-body-sm text-muted-foreground">Si ya debes algo en esta tarjeta, escríbelo en negativo (ej. -300.00).</p>}
-            </div>
-
-            {kind === 'credit' && !creditLimitIsEssential && (
-              <div className="space-y-2">
-                <Label htmlFor="account-credit-limit">Línea de crédito</Label>
-                <div className="relative">
-                  <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground" aria-hidden="true">{currencySymbol(currency)}</span>
-                  <Input
-                    id="account-credit-limit"
-                    type="text"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    className={currency === 'USD' ? 'pl-11' : 'pl-9'}
-                    placeholder="5000.00"
-                    value={creditLimit}
-                    onChange={event => setCreditLimit(event.target.value.replace(/[^0-9.,]/g, ''))}
-                  />
+        {kind === 'credit' && (
+          <CollapsibleSection
+            variant="inline"
+            title={moreOptionsLabel}
+            open={advancedOpen}
+            onOpenChange={setAdvancedOpen}
+            testId="account-more-options"
+          >
+            <div className="space-y-4">
+              {!creditLimitIsEssential && (
+                <div className="space-y-2">
+                  <Label htmlFor="account-credit-limit">Línea de crédito</Label>
+                  <div className="relative">
+                    <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground" aria-hidden="true">{currencySymbol(currency)}</span>
+                    <Input
+                      id="account-credit-limit"
+                      type="text"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      className={currency === 'USD' ? 'pl-11' : 'pl-9'}
+                      placeholder="5000.00"
+                      value={creditLimit}
+                      onChange={event => setCreditLimit(event.target.value.replace(/[^0-9.,]/g, ''))}
+                    />
+                  </div>
                 </div>
-              </div>
-            )}
+              )}
 
-            {kind === 'credit' && (
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
                   <Label htmlFor="account-closing-day">Día de cierre</Label>
@@ -255,9 +255,9 @@ export default function PaymentAccountForm({ userId, existing, onSaved, onCancel
                   />
                 </div>
               </div>
-            )}
-          </div>
-        </CollapsibleSection>
+            </div>
+          </CollapsibleSection>
+        )}
 
         {error && <p role="alert" className="text-body-md text-destructive">{error}</p>}
 

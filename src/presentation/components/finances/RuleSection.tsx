@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, PieChart } from 'lucide-react';
+import { ChevronDown, ChevronUp, PieChart, Settings2 } from 'lucide-react';
 import { Panel } from '@/components/ui/panel';
+import { Button } from '@/components/ui/button';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Money } from '@/components/ui/money';
@@ -11,6 +12,7 @@ import { cn } from '@/lib/utils';
 import { formatMoney, MASKED_AMOUNT, maskMoneyText } from '../../../core/use-cases/formatMoney';
 import type { RuleBucket, RuleCategory, RuleView } from '../../../core/use-cases/buildRuleView';
 import { formatRuleBucketPhrase } from '../../../core/use-cases/formatFinancesPhrases';
+import { RuleSectionSkeleton } from '../skeletons';
 import { STATUS_DOT_CLASS, STATUS_LABEL, STATUS_PROGRESS_CLASS } from './ruleStatusUi';
 
 function bucketPillClass(bucket: RuleBucket, isSavings: boolean, index: number): string {
@@ -154,18 +156,30 @@ function BucketCard({ bucket, isSavings, index, hidden = false }: BucketCardProp
 interface Props {
   rule: RuleView;
   savingsBucketIds?: ReadonlySet<string>;
+  loading?: boolean;
   hidden?: boolean;
+  onOpenConfig?: () => void;
 }
 
 /** Regla 50/30/20: single hero % spent of monthly income + warm bucket cards with pastel pills. */
-export default function RuleSection({ rule, savingsBucketIds, hidden = false }: Props) {
+export default function RuleSection({ rule, savingsBucketIds, loading = false, hidden = false, onOpenConfig }: Props) {
+  if (loading) {
+    return (
+      <div aria-label="Regla 50/30/20" role="group" data-testid="rule-section" aria-busy="true">
+        <RuleSectionSkeleton />
+      </div>
+    );
+  }
+
   if (!rule.hasBuckets) {
     return (
       <div aria-label="Regla 50/30/20" role="group" data-testid="rule-section">
         <EmptyState
           icon={<PieChart className="size-6" />}
           title="Aún no configuras tu regla 50/30/20"
-          description="Define cómo quieres distribuir tu ingreso desde Ajustes para ver tu avance aquí."
+          description="Define cómo quieres distribuir tu ingreso para ver tu avance aquí."
+          actionLabel={onOpenConfig ? 'Configurar regla' : undefined}
+          onAction={onOpenConfig}
         />
       </div>
     );
@@ -174,7 +188,15 @@ export default function RuleSection({ rule, savingsBucketIds, hidden = false }: 
   return (
     <div aria-label="Regla 50/30/20" role="group" data-testid="rule-section" className="flex flex-col gap-4">
       <Panel data-testid="rule-execution" className="gap-1.5 p-5">
-        <p className="text-sm font-medium text-muted-foreground">Regla 50/30/20</p>
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-sm font-medium text-muted-foreground">Regla 50/30/20</p>
+          {onOpenConfig && (
+            <Button type="button" variant="ghost" size="sm" onClick={onOpenConfig}>
+              <Settings2 className="size-3.5" aria-hidden="true" />
+              Configurar
+            </Button>
+          )}
+        </div>
         {rule.spentPercentOfBase !== null ? (
           <>
             <p className="font-fredoka text-display-hero-mobile md:text-display-hero tabular-nums text-foreground">
@@ -188,7 +210,7 @@ export default function RuleSection({ rule, savingsBucketIds, hidden = false }: 
           <>
             <p className="font-fredoka text-headline-lg text-foreground">Sin ingreso esperado</p>
             <p className="text-sm text-muted-foreground">
-              Configura tu ingreso mensual en Ajustes para calcular tu presupuesto 50/30/20.
+              Configura tu ingreso mensual en Finanzas para calcular tu presupuesto 50/30/20.
             </p>
           </>
         )}

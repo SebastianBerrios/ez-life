@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { Check } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 /** Subtle micro-title with an icon and an action slot, the header of every Control panel. */
@@ -41,29 +41,34 @@ export function CheckButton({
   label,
   onToggle,
   disabled,
+  loading = false,
 }: {
   done: boolean;
   /** Accessible name, e.g. `Marcar "Leer" como cumplido`. */
   label: string;
   onToggle: () => void;
   disabled?: boolean;
+  loading?: boolean;
 }) {
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={done}
+      aria-busy={loading || undefined}
       aria-label={label}
-      disabled={done || disabled}
+      disabled={done || disabled || loading}
       onClick={onToggle}
       className={cn(
         'flex size-11 shrink-0 items-center justify-center rounded-full border outline-none transition-colors focus-visible:shadow-focus',
         done
           ? 'border-primary bg-primary text-primary-foreground disabled:opacity-100'
-          : 'border-border-strong bg-surface-3 text-transparent hover:border-primary hover:text-primary',
+          : loading
+            ? 'border-primary bg-surface-3 text-primary'
+            : 'border-border-strong bg-surface-3 text-transparent hover:border-primary hover:text-primary',
       )}
     >
-      <Check className="size-4" aria-hidden="true" />
+      {loading ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Check className="size-4" aria-hidden="true" />}
     </button>
   );
 }

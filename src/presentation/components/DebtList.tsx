@@ -17,8 +17,8 @@ import { Input } from '@/components/ui/input';
 import { Money } from '@/components/ui/money';
 import { Panel } from '@/components/ui/panel';
 import { Progress } from '@/components/ui/progress';
-import { Skeleton } from '@/components/ui/skeleton';
 import { onLocalChanges } from '../../infrastructure/db/localChanges';
+import { ListRowsSkeleton } from './skeletons';
 
 interface Props {
   userId: string;
@@ -33,6 +33,7 @@ export default function DebtList({ userId, hideEmpty = false, hidden = false }: 
   const [paymentErrors, setPaymentErrors] = useState<Record<string, string>>({});
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [busyAction, setBusyAction] = useState<Record<string, 'payment' | 'settle' | undefined>>({});
 
   const loadDebts = useCallback(async () => {
     try {
@@ -63,6 +64,8 @@ export default function DebtList({ userId, hideEmpty = false, hidden = false }: 
   };
 
   const handleRegisterPayment = async (debt: Debt) => {
+    if (busyAction[debt.id]) return;
+    setBusyAction(prev => ({ ...prev, [debt.id]: 'payment' }));
     try {
       const amountInCents = parseMoney(paymentDrafts[debt.id] ?? '');
       const repo = new LocalDebtRepository();
@@ -74,27 +77,28 @@ export default function DebtList({ userId, hideEmpty = false, hidden = false }: 
     } catch (err) {
       const message = err instanceof DomainError ? err.message : 'No se pudo registrar la devolución.';
       setPaymentErrors(prev => ({ ...prev, [debt.id]: message }));
+    } finally {
+      setBusyAction(prev => ({ ...prev, [debt.id]: undefined }));
     }
   };
 
   const handleMarkSettled = async (debt: Debt) => {
     const remaining = debt.amount - debt.settled_amount;
-    if (remaining <= 0) return;
+    if (remaining <= 0 || busyAction[debt.id]) return;
+    setBusyAction(prev => ({ ...prev, [debt.id]: 'settle' }));
     try {
       const repo = new LocalDebtRepository();
       await repo.recordSettlement(debt.id, remaining);
       await loadDebts();
     } catch (err) {
       console.error(err);
+    } finally {
+      setBusyAction(prev => ({ ...prev, [debt.id]: undefined }));
     }
   };
 
   if (loading) {
-    return (
-      <div className="space-y-3">
-        <Skeleton className="h-28 w-full rounded-card" />
-      </div>
-    );
+    return <ListRowsSkeleton rows={2} />;
   }
 
   if (debts.length === 0) {
@@ -171,14 +175,25 @@ export default function DebtList({ userId, hideEmpty = false, hidden = false }: 
                       [debt.id]: e.target.value.replace(/[^0-9.]/g, ''),
                     }))}
                   />
-                  <Button className="shrink-0" onClick={() => handleRegisterPayment(debt)}>
+                  <Button
+                    className="shrink-0"
+                    loading={busyAction[debt.id] === 'payment'}
+                    disabled={Boolean(busyAction[debt.id])}
+                    onClick={() => handleRegisterPayment(debt)}
+                  >
                     Registrar devolución
                   </Button>
                 </div>
                 {paymentErrors[debt.id] && (
                   <p className="text-body-sm text-destructive">{paymentErrors[debt.id]}</p>
                 )}
-                <Button variant="outline" className="w-full" onClick={() => handleMarkSettled(debt)}>
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  loading={busyAction[debt.id] === 'settle'}
+                  disabled={Boolean(busyAction[debt.id])}
+                  onClick={() => handleMarkSettled(debt)}
+                >
                   Marcar como saldado
                 </Button>
               </div>

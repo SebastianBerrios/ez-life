@@ -36,6 +36,8 @@ interface Props {
   initialKind?: QuickRecordKind;
   /** Optional prefill built from a "Por registrar" item (spec 013 FR-016). */
   prefill?: RegistrationPrefill;
+  /** Optional preset for opening directly on the transfer tab (spec 021 RF-07). */
+  transferPreset?: TransferInitialValues;
   /** True when opened from PWA Share Target (`/app?shared_receipt=1`, spec 018). */
   sharedReceiptPending?: boolean;
   /** Called after every successful save (also "Guardar y registrar otro"), so the host can refresh its lists. */
@@ -45,7 +47,7 @@ interface Props {
 const TAB_OPTIONS = [
   { value: 'expense', label: 'Gasto', icon: <TrendingDown /> },
   { value: 'income', label: 'Ingreso', icon: <TrendingUp /> },
-  { value: 'transfer', label: 'Mover', icon: <ArrowLeftRight /> },
+  { value: 'transfer', label: 'Transferir', icon: <ArrowLeftRight /> },
   { value: 'habit', label: 'Hábito', icon: <Repeat /> },
   { value: 'goal', label: 'Meta', icon: <Flag /> },
 ];
@@ -65,7 +67,7 @@ const GOAL_OPTIONS = [
  * goal. The body is a separate component rendered only while the sheet is open, so every piece of
  * tab/draft state resets when it closes. Everything saves to local storage (works offline).
  */
-export default function QuickRecordSheet({ open, onOpenChange, userId, initialTab, initialKind, prefill, sharedReceiptPending, onSaved }: Props) {
+export default function QuickRecordSheet({ open, onOpenChange, userId, initialTab, initialKind, prefill, transferPreset, sharedReceiptPending, onSaved }: Props) {
   const resolvedInitialTab: QuickRecordTab =
     prefill && prefill.tab !== 'loan'
       ? prefill.tab
@@ -80,6 +82,7 @@ export default function QuickRecordSheet({ open, onOpenChange, userId, initialTa
           initialTab={resolvedInitialTab}
           initialKind={initialKind}
           prefill={prefill}
+          transferPreset={transferPreset}
           sharedReceiptPending={sharedReceiptPending}
           onSaved={onSaved}
           onClose={() => onOpenChange(false)}
@@ -94,6 +97,7 @@ function QuickRecordBody({
   initialTab,
   initialKind,
   prefill,
+  transferPreset,
   sharedReceiptPending,
   onSaved,
   onClose,
@@ -102,6 +106,7 @@ function QuickRecordBody({
   initialTab: QuickRecordTab;
   initialKind?: QuickRecordKind;
   prefill?: RegistrationPrefill;
+  transferPreset?: TransferInitialValues;
   sharedReceiptPending?: boolean;
   onSaved: (kind: QuickRecordSavedKind) => void;
   onClose: () => void;
@@ -181,7 +186,7 @@ function QuickRecordBody({
           toAccountId: prefill.toAccountId,
           description: prefill.description,
         }
-      : undefined;
+      : transferPreset;
 
   const sharedSpace = sharedDraft ? spaces.find(space => space.id === sharedDraft.spaceId) : undefined;
   const isMovementTab = tab === 'expense' || tab === 'income';

@@ -72,6 +72,7 @@ export function ConfirmDialog({
           <Button
             type="button"
             variant={variant}
+            loading={isBusy}
             disabled={isBusy}
             onClick={() => { void handleConfirm(); }}
           >

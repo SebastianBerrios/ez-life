@@ -1,7 +1,10 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { LocalOnboardingRepository } from '../../infrastructure/repositories/local/LocalOnboardingRepository';
+import { LocalIncomeSourceRepository } from '../../infrastructure/repositories/local/LocalIncomeSourceRepository';
+import { LocalProfileRepository } from '../../infrastructure/repositories/local/LocalProfileRepository';
+import { centsToAmountInput } from '../../core/use-cases/addQuickAmount';
 import { parseMoney } from '../../core/use-cases/parseMoney';
 import { parseDayOfMonth } from '../../core/use-cases/parseDayOfMonth';
 import { Input } from '@/components/ui/input';
@@ -13,6 +16,7 @@ import { cn } from '@/lib/utils';
 interface Props {
   profileId: string;
   onComplete: (profileId: string) => void;
+  mode?: 'setup' | 'settings';
 }
 
 function tryParsePositiveMoney(text: string): number | null {
@@ -25,7 +29,7 @@ function tryParsePositiveMoney(text: string): number | null {
   }
 }
 
-export default function OnboardingStep1({ profileId, onComplete }: Props) {
+export default function OnboardingStep1({ profileId, onComplete, mode = 'setup' }: Props) {
   const [income, setIncome] = useState<string>('');
   const [payDayText, setPayDayText] = useState<string>('');
   const [receivedThisMonth, setReceivedThisMonth] = useState<boolean>(false);
@@ -33,6 +37,33 @@ export default function OnboardingStep1({ profileId, onComplete }: Props) {
   const [incomeError, setIncomeError] = useState('');
   const [payDayError, setPayDayError] = useState('');
   const [formError, setFormError] = useState('');
+
+  useEffect(() => {
+    if (!profileId || mode !== 'settings') return;
+    let cancelled = false;
+    const loadExisting = async () => {
+      try {
+        const [profile, sources] = await Promise.all([
+          new LocalProfileRepository().get(profileId),
+          new LocalIncomeSourceRepository().getAll(profileId),
+        ]);
+        if (cancelled) return;
+        const primary = (profile?.onboarding_income_source_id
+          ? sources.find(s => s.id === profile.onboarding_income_source_id)
+          : undefined) ?? sources[0];
+        if (!primary) return;
+        const now = new Date();
+        const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+        setIncome(centsToAmountInput(primary.amount));
+        setPayDayText(primary.pay_day !== undefined ? String(primary.pay_day) : '');
+        setReceivedThisMonth(primary.received_month === monthKey);
+      } catch {
+        // Keep blank defaults if local read fails
+      }
+    };
+    void loadExisting();
+    return () => { cancelled = true; };
+  }, [profileId, mode]);
 
   const validIncomeCents = useMemo(() => tryParsePositiveMoney(income), [income]);
 
@@ -161,7 +192,7 @@ export default function OnboardingStep1({ profileId, onComplete }: Props) {
 
             {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
 
-            <Button type="submit" size="lg" disabled={validIncomeCents === null || isSubmitting} className="w-full">
+            <Button type="submit" size="lg" loading={isSubmitting} disabled={validIncomeCents === null || isSubmitting} className="w-full">
               {isSubmitting ? 'Guardando...' : 'Continuar'}
             </Button>
           </form>

@@ -6,9 +6,12 @@ import { Panel } from '@/components/ui/panel';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
 import { Money } from '@/components/ui/money';
-import type { FinancesHeroSummary } from '../../../core/use-cases/buildFinancesHero';
+import type { FinancesCreditCardItem, FinancesHeroSummary } from '../../../core/use-cases/buildFinancesHero';
+import type { LoanFocus } from '../../../core/use-cases/paletteCommand';
+import { useRevealTarget } from '../../hooks/useRevealTarget';
 import { formatCreditCardPhrase } from '../../../core/use-cases/formatFinancesPhrases';
 import { maskMoneyText } from '../../../core/use-cases/formatMoney';
+import { LoansSectionSkeleton } from '../skeletons';
 import InstallmentLoanList from '../InstallmentLoanList';
 import DebtList from '../DebtList';
 
@@ -18,10 +21,15 @@ interface Props {
   hasLoansOrDebts: boolean;
   installmentRefreshKey: number;
   debtRefreshKey: number;
+  loading?: boolean;
   hidden?: boolean;
   onNewInstallmentLoan: () => void;
   onNewDebt: () => void;
   onAddCreditLimit?: (accountId: string) => void;
+  onPayCreditCard?: (card: FinancesCreditCardItem) => void;
+  focus?: LoanFocus;
+  focusNonce?: number;
+  onFocusHandled?: () => void;
 }
 
 /** Préstamos: single hero total owed, separate "Te deben" block, credit cards, installment loans and informal debts. */
@@ -31,11 +39,26 @@ export default function LoansSection({
   hasLoansOrDebts,
   installmentRefreshKey,
   debtRefreshKey,
+  loading = false,
   hidden = false,
   onNewInstallmentLoan,
   onNewDebt,
   onAddCreditLimit,
+  onPayCreditCard,
+  focus,
+  focusNonce,
+  onFocusHandled,
 }: Props) {
+  const revealTestId = focus ? `${focus.kind}-${focus.id}` : undefined;
+  useRevealTarget(revealTestId, focusNonce, !loading, onFocusHandled);
+  if (loading) {
+    return (
+      <section aria-label="Préstamos" data-testid="loans-section" aria-busy="true">
+        <LoansSectionSkeleton />
+      </section>
+    );
+  }
+
   const isCompletelyEmpty = !hasLoansOrDebts && hero.creditCards.length === 0;
 
   return (
@@ -82,16 +105,28 @@ export default function LoansSection({
                     </span>
                     <h4 className="font-fredoka text-headline-sm text-foreground">{card.name}</h4>
                   </div>
-                  {card.creditLimitCents === undefined && onAddCreditLimit && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => onAddCreditLimit(card.accountId)}
-                    >
-                      Agregar línea de crédito
-                    </Button>
-                  )}
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onPayCreditCard && (
+                      <Button
+                        type="button"
+                        variant="secondary"
+                        size="sm"
+                        onClick={() => onPayCreditCard(card)}
+                      >
+                        Pagar tarjeta
+                      </Button>
+                    )}
+                    {card.creditLimitCents === undefined && onAddCreditLimit && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onAddCreditLimit(card.accountId)}
+                      >
+                        Agregar línea de crédito
+                      </Button>
+                    )}
+                  </div>
                 </div>
                 <p className="text-sm text-muted-foreground">{hidden ? maskMoneyText(rawPhrase) : rawPhrase}</p>
               </Panel>

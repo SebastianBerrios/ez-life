@@ -14,6 +14,7 @@ interface Props {
   cards: HabitCard[];
   /** Average 30-day adherence (integer percent) or `null` when nothing is measurable yet. */
   adherence: number | null;
+  isBusy?: (key: string) => boolean;
   onComplete: (habitId: string) => void;
   onNew: () => void;
   onEdit: (habit: Habit) => void;
@@ -53,7 +54,7 @@ function SevenDayBar({ card }: { card: HabitCard }) {
   );
 }
 
-function HabitRow({ card, onComplete, onEdit, onDelete }: { card: HabitCard } & Pick<Props, 'onComplete' | 'onEdit' | 'onDelete'>) {
+function HabitRow({ card, isBusy, onComplete, onEdit, onDelete }: { card: HabitCard; isBusy?: (key: string) => boolean } & Pick<Props, 'onComplete' | 'onEdit' | 'onDelete'>) {
   const { habit } = card;
   const chip = streakChip(card);
   return (
@@ -61,6 +62,7 @@ function HabitRow({ card, onComplete, onEdit, onDelete }: { card: HabitCard } & 
       <div className="flex items-start gap-3">
         <CheckButton
           done={card.doneToday}
+          loading={isBusy?.(`habit:${habit.id}`)}
           label={`Marcar "${habit.name}" como cumplido`}
           onToggle={() => onComplete(habit.id)}
         />
@@ -92,7 +94,7 @@ function HabitRow({ card, onComplete, onEdit, onDelete }: { card: HabitCard } & 
 }
 
 /** "Hábitos diarios": one card per habit with check, streak, 7-day bar and the adherence rate. */
-export default function HabitsPanel({ cards, adherence, onComplete, onNew, onEdit, onDelete }: Props) {
+export default function HabitsPanel({ cards, adherence, isBusy, onComplete, onNew, onEdit, onDelete }: Props) {
   return (
     <Panel aria-labelledby="control-habits-title" data-testid="habits-section">
       <SectionHeader
@@ -115,7 +117,7 @@ export default function HabitsPanel({ cards, adherence, onComplete, onNew, onEdi
         ) : (
           <ul className="flex flex-col gap-2">
             {cards.map(card => (
-              <HabitRow key={card.habit.id} card={card} onComplete={onComplete} onEdit={onEdit} onDelete={onDelete} />
+              <HabitRow key={card.habit.id} card={card} isBusy={isBusy} onComplete={onComplete} onEdit={onEdit} onDelete={onDelete} />
             ))}
           </ul>
         )}

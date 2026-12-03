@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import LoginScreen from './LoginScreen';
@@ -110,5 +110,30 @@ describe('LoginScreen — layout and legal links (spec 016)', () => {
     await user.click(screen.getByRole('button', { name: /google/i }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/se requiere conexión a internet/i);
     setNavigatorOnLine(true);
+  });
+
+  it('shows loading state on the selected provider and disables both buttons while OAuth is pending, recovering on error', async () => {
+    setNavigatorOnLine(true);
+    const user = userEvent.setup();
+    const supabase = getSupabaseBrowserClient();
+    let resolveAuth!: (value: { data: { provider: 'google'; url: null }; error: { message: string } | null }) => void;
+    vi.mocked(supabase.auth.signInWithOAuth).mockImplementationOnce(
+      () => new Promise(resolve => { resolveAuth = resolve; }) as never,
+    );
+
+    render(<LoginScreen />);
+    const googleBtn = screen.getByRole('button', { name: /google/i });
+    const githubBtn = screen.getByRole('button', { name: /github/i });
+
+    await user.click(googleBtn);
+    expect(googleBtn).toBeDisabled();
+    expect(googleBtn).toHaveAttribute('aria-busy', 'true');
+    expect(githubBtn).toBeDisabled();
+
+    resolveAuth({ data: { provider: 'google', url: null }, error: { message: 'Falló OAuth' } });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Falló OAuth');
+    await waitFor(() => expect(googleBtn).toBeEnabled());
+    expect(githubBtn).toBeEnabled();
+    expect(googleBtn).not.toHaveAttribute('aria-busy');
   });
 });

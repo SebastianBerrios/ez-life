@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { LocalTaskRepository } from '../../infrastructure/repositories/local/LocalTaskRepository';
 import { Task } from '../../core/domain/models/types';
 import { calculateTaskCompletionStats } from '../../core/use-cases/calculateTaskCompletionStats';
-import { Skeleton } from '@/components/ui/skeleton';
+import { TaskDashboardSkeleton } from './skeletons';
 import { onLocalChanges } from '../../infrastructure/db/localChanges';
 import { onSyncCompleted } from '../../infrastructure/sync/syncEvents';
 import { useChartColors } from '../hooks/useChartColors';
@@ -47,7 +47,7 @@ export default function TaskDashboard({ userId }: Props) {
   useEffect(() => onSyncCompleted(() => { void load(); }), [load]);
 
   if (loading) {
-    return <Skeleton className="h-24 w-full rounded-lg" />;
+    return <TaskDashboardSkeleton />;
   }
 
   if (tasks.length === 0) {

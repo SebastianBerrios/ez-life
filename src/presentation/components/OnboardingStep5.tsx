@@ -12,11 +12,14 @@ import { Info, ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Panel, PanelBody, PanelHeader } from '@/components/ui/panel';
+import { OnboardingPanelSkeleton } from './skeletons';
 import { cn } from '@/lib/utils';
 
 interface Props {
   profileId: string;
   onComplete: () => void;
+  embedded?: boolean;
+  onBack?: () => void;
 }
 
 interface BucketDraft {
@@ -33,14 +36,15 @@ const DEFAULT_BUCKETS: Omit<BucketDraft, 'id'>[] = [
   { name: 'Ahorro e Inversión', percentage: 20, is_default: true, is_savings: true },
 ];
 
-export default function OnboardingStep5({ profileId, onComplete }: Props) {
+export default function OnboardingStep5({ profileId, onComplete, embedded = false, onBack }: Props) {
   const [buckets, setBuckets] = useState<BucketDraft[]>([]);
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [tutorialOpen, setTutorialOpen] = useState(true);
+  const [tutorialOpen, setTutorialOpen] = useState(!embedded);
   // Blocked-delete notices fade on their own; the total status and the save error are form-level and persist.
   const { messages: deleteErrors, show: showDeleteError, clearAll: clearNotices } = useTransientMessages();
   const [saveError, setSaveError] = useState('');
+  const [saveStatus, setSaveStatus] = useState('');
 
   const catRepo = new LocalCategoryRepository();
   const movementRepo = new LocalMovementRepository();
@@ -133,6 +137,7 @@ export default function OnboardingStep5({ profileId, onComplete }: Props) {
     clearNotices();
     setIsSubmitting(true);
     setSaveError('');
+    setSaveStatus('');
 
     try {
       await catRepo.saveDistributionSet(profileId,
@@ -145,6 +150,9 @@ export default function OnboardingStep5({ profileId, onComplete }: Props) {
             is_savings: b.is_savings,
           }))
       );
+      if (embedded) {
+        setSaveStatus('Distribución guardada.');
+      }
       onComplete();
     } catch (err) {
       console.error(err);
@@ -155,7 +163,135 @@ export default function OnboardingStep5({ profileId, onComplete }: Props) {
   };
 
   if (loading) {
-    return <div className="py-8 text-center text-muted-foreground" role="status">Cargando...</div>;
+    return <OnboardingPanelSkeleton />;
+  }
+
+  const content = (
+    <>
+      <div className={cn(embedded ? 'mb-4 border-y border-border' : 'mx-5 mb-4 border-y border-border')}>
+        <button
+          type="button"
+          onClick={() => setTutorialOpen(v => !v)}
+          aria-expanded={tutorialOpen}
+          aria-controls="onboarding-502030-tutorial"
+          className="flex w-full items-center justify-between gap-2 px-1 py-3 text-left outline-none focus-visible:shadow-focus"
+        >
+          <span className="flex items-center gap-2">
+            <Info className="size-4 shrink-0 text-primary" />
+            <span className="text-body-md font-semibold text-primary">¿Qué es el método 50/30/20?</span>
+          </span>
+          {tutorialOpen
+            ? <ChevronUp className="size-4 shrink-0 text-primary" />
+            : <ChevronDown className="size-4 shrink-0 text-primary" />
+          }
+        </button>
+
+        {tutorialOpen && (
+          <div id="onboarding-502030-tutorial" className="space-y-3 px-1 pb-4">
+            <p className="text-body-md text-foreground">
+              Una regla simple para organizar tus ingresos en categorías:
+            </p>
+            <div className="space-y-2">
+              <TutorialItem label="50% — Necesidades" description="Alquiler, comida, transporte, servicios." />
+              <TutorialItem label="30% — Gustos" description="Salidas, streaming, ropa, hobbies." />
+              <TutorialItem label="20% — Ahorro" description="Fondo de emergencia, inversiones, metas." />
+            </div>
+            <p className="text-body-md text-muted-foreground">
+              Es solo un punto de partida — agrega, renombra o elimina categorías según tu realidad. Solo asegúrate de que sumen 100%.
+            </p>
+          </div>
+        )}
+      </div>
+
+      <form onSubmit={handleSubmit} className="space-y-4">
+        <div className="space-y-3">
+          {buckets.map((bucket, idx) => (
+            <div key={bucket.id} className="space-y-1">
+              <div className="space-y-2">
+                <Input
+                  type="text"
+                  aria-label={`Nombre de la categoría ${idx + 1}`}
+                  value={bucket.name}
+                  onChange={(e) => { setSaveStatus(''); updateBucket(bucket.id, { name: e.target.value }); }}
+                  placeholder="Nombre de la categoría"
+                  className="w-full"
+                />
+                <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-1">
+                    <Input
+                      type="number"
+                      aria-label={`Porcentaje de la categoría ${idx + 1}`}
+                      min="0"
+                      max="100"
+                      value={bucket.percentage}
+                      onChange={(e) => { setSaveStatus(''); updateBucket(bucket.id, { percentage: Number(e.target.value) }); }}
+                      className="w-20 tabular-nums"
+                    />
+                    <span className="text-body-md text-muted-foreground">%</span>
+                  </div>
+                  {bucket.is_savings ? (
+                    <span className="ml-auto shrink-0 text-label-sm text-muted-foreground">
+                      Ahorro · fija
+                    </span>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => handleDeleteBucket(bucket.id)}
+                      aria-label={`Eliminar categoría ${bucket.name || idx + 1}`}
+                      className="ml-auto shrink-0 text-destructive hover:text-destructive"
+                    >
+                      <Trash2 />
+                    </Button>
+                  )}
+                </div>
+              </div>
+              {deleteErrors[bucket.id] && (
+                <p role="alert" className="text-body-md text-destructive">{deleteErrors[bucket.id]}</p>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <Button
+          type="button"
+          variant="outline"
+          onClick={handleAddBucket}
+          className="w-full border-dashed text-muted-foreground hover:text-foreground"
+        >
+          + Nueva categoría de distribución
+        </Button>
+
+        <div
+          role="status"
+          className={cn(
+            'rounded-lg border px-4 py-3 text-body-md font-medium',
+            isValid ? 'border-primary/25 bg-primary/10 text-primary' : 'border-destructive/25 bg-destructive/10 text-destructive',
+          )}
+        >
+          Total: {total}% {isValid ? '✓ Perfecto' : '— Debe sumar exactamente 100%'}
+        </div>
+
+        {saveStatus && <p role="status" className="text-body-sm text-success">{saveStatus}</p>}
+        {saveError && <p role="alert" className="text-body-md text-destructive">{saveError}</p>}
+
+        <div className="flex gap-2">
+          {!embedded && onBack && (
+            <Button type="button" variant="outline" size="lg" onClick={onBack} disabled={isSubmitting}>
+              Anterior
+            </Button>
+          )}
+          <Button type="submit" size={embedded ? 'default' : 'lg'} loading={isSubmitting} disabled={!isValid || isSubmitting} className="flex-1">
+            {isSubmitting ? 'Guardando...' : 'Guardar distribución'}
+          </Button>
+        </div>
+      </form>
+    </>
+  );
+
+  if (embedded) {
+    return <div className="space-y-4">{content}</div>;
   }
 
   return (
@@ -166,123 +302,7 @@ export default function OnboardingStep5({ profileId, onComplete }: Props) {
             Define en qué categorías quieres distribuir lo que ganas cada mes. Puedes agregar, renombrar o eliminar las que necesites.
           </p>
         </PanelHeader>
-
-        {/* Tutorial collapsible */}
-        <div className="mx-5 mb-4 border-y border-border">
-          <button
-            type="button"
-            onClick={() => setTutorialOpen(v => !v)}
-            aria-expanded={tutorialOpen}
-            aria-controls="onboarding-502030-tutorial"
-            className="flex w-full items-center justify-between gap-2 px-1 py-3 text-left outline-none focus-visible:shadow-focus"
-          >
-            <span className="flex items-center gap-2">
-              <Info className="size-4 shrink-0 text-primary" />
-              <span className="text-body-md font-semibold text-primary">¿Qué es el método 50/30/20?</span>
-            </span>
-            {tutorialOpen
-              ? <ChevronUp className="size-4 shrink-0 text-primary" />
-              : <ChevronDown className="size-4 shrink-0 text-primary" />
-            }
-          </button>
-
-          {tutorialOpen && (
-            <div id="onboarding-502030-tutorial" className="space-y-3 px-1 pb-4">
-              <p className="text-body-md text-foreground">
-                Una regla simple para organizar tus ingresos en categorías:
-              </p>
-              <div className="space-y-2">
-                <TutorialItem label="50% — Necesidades" description="Alquiler, comida, transporte, servicios." />
-                <TutorialItem label="30% — Gustos" description="Salidas, streaming, ropa, hobbies." />
-                <TutorialItem label="20% — Ahorro" description="Fondo de emergencia, inversiones, metas." />
-              </div>
-              <p className="text-body-md text-muted-foreground">
-                Es solo un punto de partida — agrega, renombra o elimina categorías según tu realidad. Solo asegúrate de que sumen 100%.
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Form */}
-        <PanelBody>
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="space-y-3">
-              {buckets.map((bucket, idx) => (
-                <div key={bucket.id} className="space-y-1">
-                  <div className="space-y-2">
-                    <Input
-                      type="text"
-                      aria-label={`Nombre de la categoría ${idx + 1}`}
-                      value={bucket.name}
-                      onChange={(e) => updateBucket(bucket.id, { name: e.target.value })}
-                      placeholder="Nombre de la categoría"
-                      className="w-full"
-                    />
-                    <div className="flex items-center gap-3">
-                      <div className="flex items-center gap-1">
-                        <Input
-                          type="number"
-                          aria-label={`Porcentaje de la categoría ${idx + 1}`}
-                          min="0"
-                          max="100"
-                          value={bucket.percentage}
-                          onChange={(e) => updateBucket(bucket.id, { percentage: Number(e.target.value) })}
-                          className="w-20 tabular-nums"
-                        />
-                        <span className="text-body-md text-muted-foreground">%</span>
-                      </div>
-                      {/* The savings category is implied and fixed: no selector, and nothing to delete. */}
-                      {bucket.is_savings ? (
-                        <span className="ml-auto shrink-0 text-label-sm text-muted-foreground">
-                          Ahorro · fija
-                        </span>
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleDeleteBucket(bucket.id)}
-                          aria-label={`Eliminar categoría ${bucket.name || idx + 1}`}
-                          className="ml-auto shrink-0 text-destructive hover:text-destructive"
-                        >
-                          <Trash2 />
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                  {deleteErrors[bucket.id] && (
-                    <p role="alert" className="text-body-md text-destructive">{deleteErrors[bucket.id]}</p>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            <Button
-              type="button"
-              variant="outline"
-              onClick={handleAddBucket}
-              className="w-full border-dashed text-muted-foreground hover:text-foreground"
-            >
-              + Nueva categoría de distribución
-            </Button>
-
-            <div
-              role="status"
-              className={cn(
-                'rounded-lg border px-4 py-3 text-body-md font-medium',
-                isValid ? 'border-primary/25 bg-primary/10 text-primary' : 'border-destructive/25 bg-destructive/10 text-destructive',
-              )}
-            >
-              Total: {total}% {isValid ? '✓ Perfecto' : '— Debe sumar exactamente 100%'}
-            </div>
-
-            {saveError && <p role="alert" className="text-body-md text-destructive">{saveError}</p>}
-
-            <Button type="submit" size="lg" disabled={!isValid || isSubmitting} className="w-full">
-              {isSubmitting ? 'Guardando...' : 'Guardar distribución'}
-            </Button>
-          </form>
-        </PanelBody>
+        <PanelBody>{content}</PanelBody>
       </Panel>
     </div>
   );

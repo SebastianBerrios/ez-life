@@ -19,11 +19,11 @@ import { Label } from '@/components/ui/label';
 import { Money } from '@/components/ui/money';
 import { Panel } from '@/components/ui/panel';
 import { Progress } from '@/components/ui/progress';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { onLocalChanges } from '../../infrastructure/db/localChanges';
 import InstallmentLoanForm from './InstallmentLoanForm';
+import { ListRowsSkeleton } from './skeletons';
 
 interface Props {
   userId: string;
@@ -38,6 +38,7 @@ export default function InstallmentLoanList({ userId, hidden = false }: Props) {
   const [installmentDrafts, setInstallmentDrafts] = useState<Record<string, string>>({});
   const [installmentAccountDrafts, setInstallmentAccountDrafts] = useState<Record<string, string>>({});
   const [installmentErrors, setInstallmentErrors] = useState<Record<string, string>>({});
+  const [payingInstallment, setPayingInstallment] = useState<Record<string, boolean>>({});
 
   const [showPrincipalFlow, setShowPrincipalFlow] = useState<Record<string, boolean>>({});
   const [principalAmountDrafts, setPrincipalAmountDrafts] = useState<Record<string, string>>({});
@@ -49,6 +50,7 @@ export default function InstallmentLoanList({ userId, hidden = false }: Props) {
 
   const [paymentHistory, setPaymentHistory] = useState<Record<string, InstallmentPayment[]>>({});
   const [historyOpenFor, setHistoryOpenFor] = useState<string | null>(null);
+  const [loadingHistoryFor, setLoadingHistoryFor] = useState<string | null>(null);
 
   const [editingLoan, setEditingLoan] = useState<InstallmentLoan | null>(null);
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
@@ -79,10 +81,12 @@ export default function InstallmentLoanList({ userId, hidden = false }: Props) {
   }, [loadLoans]);
 
   const handlePayInstallments = async (loan: InstallmentLoan) => {
+    if (payingInstallment[loan.id]) return;
     const draft = installmentDrafts[loan.id] ?? '';
     const count = parseInt(draft, 10);
     const selectedAccountId = installmentAccountDrafts[loan.id] || primaryAccountId || undefined;
 
+    setPayingInstallment(prev => ({ ...prev, [loan.id]: true }));
     try {
       const repo = new LocalInstallmentLoanRepository();
       if (selectedAccountId) {
@@ -96,6 +100,8 @@ export default function InstallmentLoanList({ userId, hidden = false }: Props) {
     } catch (err) {
       const message = err instanceof DomainError ? err.message : 'No se pudo registrar el pago de cuota(s).';
       setInstallmentErrors(prev => ({ ...prev, [loan.id]: message }));
+    } finally {
+      setPayingInstallment(prev => ({ ...prev, [loan.id]: false }));
     }
   };
 
@@ -141,11 +147,16 @@ export default function InstallmentLoanList({ userId, hidden = false }: Props) {
       setHistoryOpenFor(null);
       return;
     }
-    const repo = new LocalInstallmentLoanRepository();
-    setPaymentHistory(prev => ({ ...prev, [loan.id]: prev[loan.id] ?? [] }));
-    const payments = await repo.getPayments(loan.id);
-    setPaymentHistory(prev => ({ ...prev, [loan.id]: payments }));
+    setLoadingHistoryFor(loan.id);
     setHistoryOpenFor(loan.id);
+    try {
+      const repo = new LocalInstallmentLoanRepository();
+      setPaymentHistory(prev => ({ ...prev, [loan.id]: prev[loan.id] ?? [] }));
+      const payments = await repo.getPayments(loan.id);
+      setPaymentHistory(prev => ({ ...prev, [loan.id]: payments }));
+    } finally {
+      setLoadingHistoryFor(current => (current === loan.id ? null : current));
+    }
   };
 
   const confirmDelete = async () => {
@@ -161,11 +172,7 @@ export default function InstallmentLoanList({ userId, hidden = false }: Props) {
   };
 
   if (loading) {
-    return (
-      <div className="space-y-3">
-        <Skeleton className="h-28 w-full rounded-card" />
-      </div>
-    );
+    return <ListRowsSkeleton rows={2} />;
   }
 
   if (loans.length === 0) {
@@ -232,24 +239,34 @@ export default function InstallmentLoanList({ userId, hidden = false }: Props) {
             </div>
 
             <div className="flex">
-              <Button variant="link" size="sm" className="h-auto min-h-11 p-0" onClick={() => toggleHistory(loan)}>
+              <Button
+                variant="link"
+                size="sm"
+                loading={loadingHistoryFor === loan.id}
+                className="h-auto min-h-11 p-0"
+                onClick={() => toggleHistory(loan)}
+              >
                 {historyOpenFor === loan.id ? 'Ocultar historial' : 'Ver historial de pagos'}
               </Button>
             </div>
 
             {historyOpenFor === loan.id && (
-              <ul className="flex flex-col gap-1.5 rounded-2xl bg-surface-2/60 p-3">
-                {(paymentHistory[loan.id] ?? []).length === 0 && (
-                  <li className="text-body-sm text-muted-foreground">Todavía no hay pagos registrados.</li>
-                )}
-                {(paymentHistory[loan.id] ?? []).map(payment => (
-                  <li key={payment.id} className="flex flex-wrap items-baseline gap-x-2 text-body-sm text-muted-foreground">
-                    <span className="text-xs">{formatShortDate(new Date(payment.date))}</span>
-                    <Money cents={payment.amount} hidden={hidden} size="sm" className="text-foreground" />
-                    <span>· {payment.kind === 'installment' ? 'Cuota' : 'Abono a capital'}</span>
-                  </li>
-                ))}
-              </ul>
+              loadingHistoryFor === loan.id ? (
+                <ListRowsSkeleton rows={2} compact />
+              ) : (
+                <ul className="flex flex-col gap-1.5 rounded-2xl bg-surface-2/60 p-3">
+                  {(paymentHistory[loan.id] ?? []).length === 0 && (
+                    <li className="text-body-sm text-muted-foreground">Todavía no hay pagos registrados.</li>
+                  )}
+                  {(paymentHistory[loan.id] ?? []).map(payment => (
+                    <li key={payment.id} className="flex flex-wrap items-baseline gap-x-2 text-body-sm text-muted-foreground">
+                      <span className="text-xs">{formatShortDate(new Date(payment.date))}</span>
+                      <Money cents={payment.amount} hidden={hidden} size="sm" className="text-foreground" />
+                      <span>· {payment.kind === 'installment' ? 'Cuota' : 'Abono a capital'}</span>
+                    </li>
+                  ))}
+                </ul>
+              )
             )}
 
             {!isSettled && !loan.distribution_category_id && (
@@ -289,7 +306,7 @@ export default function InstallmentLoanList({ userId, hidden = false }: Props) {
                         onChange={(e) => setInstallmentDrafts(prev => ({ ...prev, [loan.id]: e.target.value.replace(/[^0-9]/g, '') }))}
                       />
                     </div>
-                    <Button onClick={() => handlePayInstallments(loan)}>
+                    <Button loading={Boolean(payingInstallment[loan.id])} onClick={() => handlePayInstallments(loan)}>
                       Pagar cuota(s)
                     </Button>
                   </div>
@@ -380,6 +397,7 @@ export default function InstallmentLoanList({ userId, hidden = false }: Props) {
 
                       <Button
                         className="w-full"
+                        loading={Boolean(principalSubmitting[loan.id])}
                         disabled={Boolean(principalSubmitting[loan.id])}
                         onClick={() => handleConfirmPrincipalPayment(loan)}
                       >

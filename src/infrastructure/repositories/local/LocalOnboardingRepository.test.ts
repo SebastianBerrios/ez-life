@@ -197,3 +197,41 @@ it('does not write a stub profile or queue sync when progress() runs on an empty
   expect(await db.profiles.get('fresh-user')).toBeUndefined();
   expect(await db.sync_queue.count()).toBe(0);
 });
+
+it('updates existing accounts, cards and loans when updateExisting is true (settings wizard)', async () => {
+  const repo = new LocalOnboardingRepository();
+  const now = new Date(2026, 10, 10, 12, 0);
+
+  await repo.saveAccounts('u-upd', {
+    cash: 10000,
+    banks: [{ id: 'bank-1', name: 'BCP', kind: 'debit', balance: 50000 }],
+    now,
+  });
+  await repo.saveCards('u-upd', [
+    { id: 'card-1', name: 'Visa', creditLimitCents: 300000, consumedCents: 20000, paymentDay: 15 },
+  ], now);
+  await repo.saveLoans('u-upd', [
+    { id: 'loan-1', lenderName: 'BBVA', hasInstallments: true, amountCents: 600000, installmentAmountCents: 50000, installmentCount: 12, alreadyPaid: 2, paymentDay: 5 },
+    { id: 'debt-1', lenderName: 'Ana', hasInstallments: false, pendingAmountCents: 15000 },
+  ], now);
+
+  await repo.saveAccounts('u-upd', {
+    cash: 25000,
+    banks: [{ id: 'bank-1', name: 'BCP Sueldo', kind: 'savings', balance: 90000 }],
+    updateExisting: true,
+    now,
+  });
+  await repo.saveCards('u-upd', [
+    { id: 'card-1', name: 'Visa Oro', creditLimitCents: 500000, consumedCents: 35000, paymentDay: 20 },
+  ], now, { updateExisting: true });
+  await repo.saveLoans('u-upd', [
+    { id: 'loan-1', lenderName: 'BBVA Personal', hasInstallments: true, amountCents: 600000, installmentAmountCents: 50000, installmentCount: 12, alreadyPaid: 4, paymentDay: 8 },
+    { id: 'debt-1', lenderName: 'Ana P.', hasInstallments: false, pendingAmountCents: 20000 },
+  ], now, { updateExisting: true });
+
+  expect(await db.payment_accounts.get(defaultCashAccountId('u-upd'))).toMatchObject({ opening_balance: 25000 });
+  expect(await db.payment_accounts.get('bank-1')).toMatchObject({ name: 'BCP Sueldo', kind: 'savings', opening_balance: 90000 });
+  expect(await db.payment_accounts.get('card-1')).toMatchObject({ name: 'Visa Oro', credit_limit: 500000, opening_balance: -35000, payment_day: 20 });
+  expect(await db.installment_loans.get('loan-1')).toMatchObject({ lender_name: 'BBVA Personal', remaining_installments: 8, payment_day: 8 });
+  expect(await db.debts.get('debt-1')).toMatchObject({ counterparty_name: 'Ana P.', amount: 20000 });
+});

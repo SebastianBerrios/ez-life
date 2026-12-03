@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { db } from '../../infrastructure/db/db';
 import { LocalHabitRepository } from '../../infrastructure/repositories/local/LocalHabitRepository';
@@ -105,5 +105,26 @@ describe('useControlData', () => {
     await new LocalHabitRepository().save({ id: '', user_id: 'someone-else', name: 'Ajeno', schedule_mode: 'fixed_days', fixed_days: [...EVERY_DAY] });
     const { result } = await loaded();
     expect(result.current.view.habits).toEqual([]);
+  });
+
+  it('tracks isBusy per item while an async action is in flight and clears it afterwards', async () => {
+    const task = await new LocalTaskRepository().save({ id: '', user_id: U, title: 'Pagar luz', due_date: dayAt(0), status: 'pending' });
+    const { result } = await loaded();
+
+    let resolveDone!: (taskValue: typeof task) => void;
+    const spy = vi.spyOn(LocalTaskRepository.prototype, 'markDone').mockImplementationOnce(
+      () => new Promise<typeof task>(resolve => { resolveDone = resolve; }),
+    );
+
+    let pending!: Promise<void>;
+    act(() => { pending = result.current.completeTask(task.id); });
+    await waitFor(() => expect(result.current.isBusy(`task:${task.id}`)).toBe(true));
+
+    await act(async () => {
+      resolveDone({ ...task, status: 'done' });
+      await pending;
+    });
+    expect(result.current.isBusy(`task:${task.id}`)).toBe(false);
+    spy.mockRestore();
   });
 });

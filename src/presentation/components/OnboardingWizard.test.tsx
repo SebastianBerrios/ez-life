@@ -46,24 +46,61 @@ describe('OnboardingWizard — 6-step setup and settings mode (US2, T047 & T050)
     await waitFor(() => expect(screen.getByRole('button', { name: /finalizar configuración/i })).toBeEnabled());
   });
 
-  it('editing step 5 or step 3 from settings mode returns immediately without regressing setup progress', async () => {
+  it('preloads existing data in settings mode, allows free step navigation, preserves setup progress, and exits with Salir', async () => {
     const user = userEvent.setup();
     const complete = vi.fn();
+    const onExit = vi.fn();
     await db.profiles.put({
-      id: profileId, onboarding_step: 6, onboarding_version: 2, created_at: new Date(), updated_at: new Date(),
+      id: profileId,
+      onboarding_step: 6,
+      onboarding_version: 2,
+      onboarding_income_source_id: 'inc-main',
+      created_at: new Date(),
+      updated_at: new Date(),
     });
-    const { unmount } = render(<OnboardingWizard profileId={profileId} mode="settings" startStep={5} onComplete={complete} />);
-    await user.click(await screen.findByRole('button', { name: 'Guardar distribución' }));
-    await waitFor(() => expect(complete).toHaveBeenCalledWith(profileId));
-    expect((await db.profiles.get(profileId))?.onboarding_step).toBe(6);
-    unmount();
+    await db.income_sources.put({
+      id: 'inc-main',
+      user_id: profileId,
+      name: 'Sueldo Base',
+      amount: 420000,
+      pay_day: 25,
+      created_at: new Date(),
+      updated_at: new Date(),
+    });
 
-    const completeCard = vi.fn();
-    render(<OnboardingWizard profileId={profileId} mode="settings" startStep={3} onComplete={completeCard} />);
-    await user.click(screen.getByRole('button', { name: 'No tengo tarjetas' }));
-    await waitFor(() => expect(completeCard).toHaveBeenCalledWith(profileId));
+    render(
+      <OnboardingWizard
+        profileId={profileId}
+        mode="settings"
+        startStep={1}
+        onComplete={complete}
+        onExit={onExit}
+      />,
+    );
+
+    // Preloads existing income and pay_day
+    await waitFor(() => expect(screen.getByLabelText('Ingreso mensual')).toHaveValue('4200.00'));
+    expect(screen.getByLabelText(/qué día te pagan/i)).toHaveValue('25');
+
+    // Interactive step dots jump directly to step 3
+    await user.click(screen.getByRole('button', { name: /Ir al paso 3: Tarjetas/i }));
+    expect(await screen.findByRole('heading', { name: '¿Tienes tarjetas de crédito?' })).toBeInTheDocument();
+
+    // "Anterior" button goes back to step 2
+    await user.click(screen.getByRole('button', { name: 'Anterior' }));
+    expect(await screen.findByRole('heading', { name: '¿Dónde tienes tu dinero?' })).toBeInTheDocument();
+
+    // Saving step 3 "No tengo tarjetas" advances to step 4 without regressing onboarding_step
+    await user.click(screen.getByRole('button', { name: /Ir al paso 3: Tarjetas/i }));
+    await user.click(await screen.findByRole('button', { name: 'No tengo tarjetas' }));
+    expect(await screen.findByRole('heading', { name: '¿Tienes préstamos?' })).toBeInTheDocument();
     expect((await db.profiles.get(profileId))?.onboarding_step).toBe(6);
     expect((await db.profiles.get(profileId))?.checklist_not_applicable).toContain('cards');
+
+    // Explicit Salir button returns to the app immediately
+    await user.click(screen.getByRole('button', { name: 'Salir' }));
+    expect(onExit).toHaveBeenCalledTimes(1);
+    expect(complete).not.toHaveBeenCalled();
   });
 
   it('pre-populates example categories in all three distribution buckets on step 6', async () => {

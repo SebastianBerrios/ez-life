@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { uuidv7 } from 'uuidv7';
 import { LocalOnboardingRepository, type OnboardingBankDraft } from '../../infrastructure/repositories/local/LocalOnboardingRepository';
+import { LocalPaymentAccountRepository } from '../../infrastructure/repositories/local/LocalPaymentAccountRepository';
+import { centsToAmountInput } from '../../core/use-cases/addQuickAmount';
 import { parseMoney } from '../../core/use-cases/parseMoney';
 import { DomainError } from '../../core/domain/errors/DomainError';
 import { Input } from '@/components/ui/input';
@@ -14,6 +16,8 @@ import { Panel, PanelBody, PanelHeader } from '@/components/ui/panel';
 interface Props {
   profileId: string;
   onComplete: () => void;
+  mode?: 'setup' | 'settings';
+  onBack?: () => void;
 }
 
 interface BankRowState {
@@ -32,13 +36,44 @@ function parseNonNegativeMoney(text: string): number {
   return parseMoney(trimmed);
 }
 
-export default function OnboardingStep2({ profileId, onComplete }: Props) {
+export default function OnboardingStep2({ profileId, onComplete, mode = 'setup', onBack }: Props) {
   const [cashText, setCashText] = useState('0');
   const [banks, setBanks] = useState<BankRowState[]>([]);
   const [cashError, setCashError] = useState('');
   const [bankErrors, setBankErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!profileId || mode !== 'settings') return;
+    let cancelled = false;
+    const loadExisting = async () => {
+      try {
+        const accounts = await new LocalPaymentAccountRepository().getAll(profileId);
+        if (cancelled) return;
+        const active = accounts.filter(a => !a.deleted_at && !a.archived);
+        const cash = active.find(a => a.kind === 'cash');
+        if (cash) {
+          setCashText(centsToAmountInput(Math.max(0, cash.opening_balance)));
+        }
+        const loadedBanks: BankRowState[] = active
+          .filter((a): a is typeof a & { kind: 'debit' | 'savings' } => a.kind === 'debit' || a.kind === 'savings')
+          .map(a => ({
+            id: a.id,
+            name: a.name,
+            kind: a.kind,
+            balanceText: centsToAmountInput(Math.max(0, a.opening_balance)),
+          }));
+        if (loadedBanks.length > 0) {
+          setBanks(loadedBanks);
+        }
+      } catch {
+        // Ignore read failures on preload
+      }
+    };
+    void loadExisting();
+    return () => { cancelled = true; };
+  }, [profileId, mode]);
 
   const addBankRow = () => {
     setBanks(prev => [...prev, { id: uuidv7(), name: '', kind: 'debit', balanceText: '0' }]);
@@ -111,6 +146,7 @@ export default function OnboardingStep2({ profileId, onComplete }: Props) {
         cash: cashCents,
         banks: parsedBanks,
         ...(declareNoBanks ? { declareNoBanks: true } : {}),
+        ...(mode === 'settings' ? { updateExisting: true } : {}),
       });
       onComplete();
     } catch (err) {
@@ -235,9 +271,16 @@ export default function OnboardingStep2({ profileId, onComplete }: Props) {
             {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
 
             <div className="space-y-2 pt-2">
-              <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
-                {isSubmitting ? 'Guardando...' : 'Continuar'}
-              </Button>
+              <div className="flex gap-2">
+                {onBack && (
+                  <Button type="button" variant="outline" size="lg" disabled={isSubmitting} onClick={onBack}>
+                    Anterior
+                  </Button>
+                )}
+                <Button type="submit" size="lg" loading={isSubmitting} disabled={isSubmitting} className="flex-1">
+                  {isSubmitting ? 'Guardando...' : 'Continuar'}
+                </Button>
+              </div>
 
               {banks.length === 0 && (
                 <Button

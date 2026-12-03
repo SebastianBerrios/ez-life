@@ -1,19 +1,22 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { forgetLocalAccount } from '../../infrastructure/auth/localAccount';
 import type { LucideIcon } from 'lucide-react';
-import { Plus, LogOut, LayoutDashboard, Wallet, CheckCircle2, Users, Award, Settings, User } from 'lucide-react';
+import { Plus, LogOut, Loader2, LayoutDashboard, Wallet, CheckCircle2, Users, Award, Settings, User } from 'lucide-react';
 import { ThemeToggle } from './ThemeToggle';
 import { getSupabaseBrowserClient } from '../../infrastructure/supabase/client';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
 interface Props {
   gamificationEnabled?: boolean;
   currentRoute: string;
   onNavigate: (route: string) => void;
+  onPrefetchRoute?: (route: string) => void;
   onNewMovement?: () => void;
+  syncing?: boolean;
   avatarUrl?: string;
   /** Real account display name, when the session provides one. Never invented. */
   accountName?: string;
@@ -50,7 +53,17 @@ export const MONTH_SELECTOR_ROUTES = ['dashboard', 'finances'];
 
 const NEW_MOVEMENT_LABEL = 'Registrar nuevo movimiento';
 
-function MobileNavButton({ item, active, onNavigate }: { item: NavItem; active: boolean; onNavigate: (route: string) => void }) {
+function MobileNavButton({
+  item,
+  active,
+  onNavigate,
+  onPrefetchRoute,
+}: {
+  item: NavItem;
+  active: boolean;
+  onNavigate: (route: string) => void;
+  onPrefetchRoute?: (route: string) => void;
+}) {
   const { id, label, mobileLabel, Icon } = item;
   return (
     <button
@@ -58,6 +71,8 @@ function MobileNavButton({ item, active, onNavigate }: { item: NavItem; active: 
       data-route-id={id}
       data-tour={id === 'settings' ? 'settings' : undefined}
       onClick={() => onNavigate(id)}
+      onMouseEnter={() => onPrefetchRoute?.(id)}
+      onFocus={() => onPrefetchRoute?.(id)}
       aria-current={active ? 'page' : undefined}
       className={cn(
         'flex h-full w-full flex-col items-center justify-center gap-1 transition-colors',
@@ -71,12 +86,38 @@ function MobileNavButton({ item, active, onNavigate }: { item: NavItem; active: 
 }
 
 function AccountAvatar({ avatarUrl, className }: { avatarUrl?: string; className?: string }) {
-  return avatarUrl ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={avatarUrl} alt="Foto de perfil" className={cn('rounded-full border border-border object-cover', className)} />
-  ) : (
-    <span className={cn('flex items-center justify-center rounded-full bg-primary text-primary-foreground', className)} aria-hidden="true">
-      <User className="size-4" />
+  const [imgState, setImgState] = useState<'loading' | 'loaded' | 'error'>(avatarUrl ? 'loading' : 'error');
+
+  useEffect(() => {
+    setImgState(avatarUrl ? 'loading' : 'error');
+  }, [avatarUrl]);
+
+  return (
+    <span className={cn('relative inline-flex shrink-0 overflow-hidden rounded-full', className)}>
+      {!avatarUrl || imgState === 'error' ? (
+        <span className="flex size-full items-center justify-center rounded-full bg-primary text-primary-foreground" aria-hidden="true">
+          <User className="size-4" />
+        </span>
+      ) : (
+        <>
+          {imgState === 'loading' && (
+            <Skeleton className="absolute inset-0 size-full rounded-full" aria-hidden="true" data-testid="avatar-skeleton" />
+          )}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={avatarUrl}
+            alt="Foto de perfil"
+            width={32}
+            height={32}
+            onLoad={() => setImgState('loaded')}
+            onError={() => setImgState('error')}
+            className={cn(
+              'size-full rounded-full border border-border object-cover transition-opacity duration-200',
+              imgState === 'loaded' ? 'opacity-100' : 'opacity-0',
+            )}
+          />
+        </>
+      )}
     </span>
   );
 }
@@ -87,19 +128,30 @@ export default function Navigation({
   gamificationEnabled = true,
   currentRoute,
   onNavigate,
+  onPrefetchRoute,
   onNewMovement,
+  syncing = false,
   avatarUrl,
   accountName,
   accountEmail,
   onLogout,
 }: Props) {
   const isOnline = useOnlineStatus();
+  const [loggingOut, setLoggingOut] = useState(false);
 
   const handleLogout = async () => {
-    const supabase = getSupabaseBrowserClient();
-    forgetLocalAccount();
-    onLogout?.();
-    await supabase.auth.signOut({ scope: 'local' });
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      const supabase = getSupabaseBrowserClient();
+      forgetLocalAccount();
+      onLogout?.();
+      await supabase.auth.signOut({ scope: 'local' });
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoggingOut(false);
+    }
   };
 
   const [mobileLeft, mobileRight] = [primaryNavItems.slice(0, 2), primaryNavItems.slice(2)];
@@ -115,7 +167,7 @@ export default function Navigation({
       >
         <div className="mx-auto grid h-16 max-w-[720px] grid-cols-5 items-center">
           {mobileLeft.map((item) => (
-            <MobileNavButton key={item.id} item={item} active={currentRoute === item.id} onNavigate={onNavigate} />
+            <MobileNavButton key={item.id} item={item} active={currentRoute === item.id} onNavigate={onNavigate} onPrefetchRoute={onPrefetchRoute} />
           ))}
           <div className="flex justify-center">
             <button
@@ -129,7 +181,7 @@ export default function Navigation({
             </button>
           </div>
           {mobileRight.map((item) => (
-            <MobileNavButton key={item.id} item={item} active={currentRoute === item.id} onNavigate={onNavigate} />
+            <MobileNavButton key={item.id} item={item} active={currentRoute === item.id} onNavigate={onNavigate} onPrefetchRoute={onPrefetchRoute} />
           ))}
         </div>
       </nav>
@@ -152,6 +204,9 @@ export default function Navigation({
               isOnline ? 'bg-primary motion-safe:animate-pulse' : 'bg-subtle'
             )}
           />
+          {syncing && isOnline && (
+            <Loader2 className="size-3.5 animate-spin text-primary" aria-label="Sincronizando" />
+          )}
         </div>
 
         <div className="shrink-0 px-4 pb-4 pt-2">
@@ -176,6 +231,8 @@ export default function Navigation({
                 data-route-id={id}
                 data-tour={id === 'settings' ? 'settings' : undefined}
                 onClick={() => onNavigate(id)}
+                onMouseEnter={() => onPrefetchRoute?.(id)}
+                onFocus={() => onPrefetchRoute?.(id)}
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'flex min-h-11 w-full items-center gap-3 rounded-full px-3.5 py-2 text-sm outline-none transition-colors focus-visible:shadow-focus',
@@ -203,11 +260,13 @@ export default function Navigation({
               <button
                 type="button"
                 onClick={handleLogout}
+                disabled={loggingOut}
+                aria-busy={loggingOut || undefined}
                 aria-label="Cerrar sesión"
                 title="Cerrar sesión"
-                className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:shadow-focus-destructive"
+                className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground outline-none transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:shadow-focus-destructive disabled:opacity-50"
               >
-                <LogOut className="size-4" />
+                {loggingOut ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <LogOut className="size-4" />}
               </button>
             </div>
           </div>

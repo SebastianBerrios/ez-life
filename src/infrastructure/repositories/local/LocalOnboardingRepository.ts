@@ -147,10 +147,11 @@ export class LocalOnboardingRepository {
       cash: number;
       banks: OnboardingBankDraft[];
       declareNoBanks?: boolean;
+      updateExisting?: boolean;
       now?: Date;
     },
   ): Promise<void> {
-    const { cash, banks, declareNoBanks } = input;
+    const { cash, banks, declareNoBanks, updateExisting = false } = input;
     if (!Number.isSafeInteger(cash) || cash < 0) {
       throw new DomainError('El saldo no puede ser negativo.');
     }
@@ -174,15 +175,25 @@ export class LocalOnboardingRepository {
       const openingDate = localDayDate(now);
       const profile = await db.profiles.get(userId);
 
-      // Always ensure "Efectivo" exists without touching an already existing one.
+      // Always ensure "Efectivo" exists without touching an already existing one
+      // unless updateExisting is explicitly requested (settings wizard).
       const cashId = defaultCashAccountId(userId);
-      if (!await db.payment_accounts.get(cashId)) {
+      const existingCash = await db.payment_accounts.get(cashId);
+      if (!existingCash) {
         const cashAccount: PaymentAccount = {
           ...buildDefaultCashAccount(userId, now, cash),
           opening_date: openingDate,
         };
         validatePaymentAccount(cashAccount);
         await db.payment_accounts.put(cashAccount);
+      } else if (updateExisting && !existingCash.deleted_at) {
+        const updatedCash: PaymentAccount = {
+          ...existingCash,
+          opening_balance: cash,
+          updated_at: now,
+        };
+        validatePaymentAccount(updatedCash);
+        await db.payment_accounts.put(updatedCash);
       }
 
       for (const bank of banks) {
@@ -191,7 +202,17 @@ export class LocalOnboardingRepository {
           if (existing.user_id !== userId) {
             throw new DomainError('La cuenta pertenece a otro usuario.');
           }
-          continue; // Idempotent retry by stable draft id
+          if (!updateExisting) continue; // Idempotent retry by stable draft id
+          const updatedBank: PaymentAccount = {
+            ...existing,
+            name: bank.name.trim(),
+            kind: bank.kind,
+            opening_balance: bank.balance,
+            updated_at: now,
+          };
+          validatePaymentAccount(updatedBank);
+          await db.payment_accounts.put(updatedBank);
+          continue;
         }
         const account: PaymentAccount = {
           id: bank.id,
@@ -226,7 +247,13 @@ export class LocalOnboardingRepository {
    * Step 3 (v2): validates and creates credit cards with mandatory credit_limit,
    * `opening_balance = -consumedCents` and `opening_date = today` (T038).
    */
-  async saveCards(userId: string, cards: OnboardingCardDraft[], nowInput?: Date): Promise<void> {
+  async saveCards(
+    userId: string,
+    cards: OnboardingCardDraft[],
+    nowInput?: Date,
+    options?: { updateExisting?: boolean },
+  ): Promise<void> {
+    const updateExisting = options?.updateExisting === true;
     for (const card of cards) {
       validateOnboardingCard(card);
     }
@@ -242,7 +269,19 @@ export class LocalOnboardingRepository {
           if (existing.user_id !== userId) {
             throw new DomainError('La cuenta pertenece a otro usuario.');
           }
-          continue; // Idempotent retry by stable draft id
+          if (!updateExisting) continue; // Idempotent retry by stable draft id
+          const updatedCard: PaymentAccount = {
+            ...existing,
+            name: card.name.trim(),
+            opening_balance: -card.consumedCents,
+            credit_limit: card.creditLimitCents,
+            closing_day: card.closingDay,
+            payment_day: card.paymentDay,
+            updated_at: now,
+          };
+          validateNewCreditCard(updatedCard);
+          await db.payment_accounts.put(updatedCard);
+          continue;
         }
         const account: PaymentAccount = {
           id: card.id,
@@ -279,7 +318,13 @@ export class LocalOnboardingRepository {
    * remaining installments, no payments/movements created) and informal debts
    * (`direction: 'borrowed'`, no movements — Principio X) atomically (T039).
    */
-  async saveLoans(userId: string, loans: OnboardingLoanDraft[], nowInput?: Date): Promise<void> {
+  async saveLoans(
+    userId: string,
+    loans: OnboardingLoanDraft[],
+    nowInput?: Date,
+    options?: { updateExisting?: boolean },
+  ): Promise<void> {
+    const updateExisting = options?.updateExisting === true;
     for (const loan of loans) {
       validateOnboardingLoan(loan);
     }
@@ -293,6 +338,19 @@ export class LocalOnboardingRepository {
           const existing = await db.installment_loans.get(draft.id);
           if (existing) {
             if (existing.user_id !== userId) throw new DomainError('El préstamo pertenece a otra cuenta.');
+            if (!updateExisting) continue;
+            const remaining = draft.installmentCount - draft.alreadyPaid;
+            await db.installment_loans.put({
+              ...existing,
+              lender_name: draft.lenderName.trim(),
+              amount: draft.amountCents,
+              installment_count: draft.installmentCount,
+              remaining_installments: remaining,
+              installment_amount: draft.installmentAmountCents,
+              payment_day: draft.paymentDay,
+              status: remaining === 0 ? 'settled' : 'active',
+              updated_at: now,
+            });
             continue;
           }
           const remaining = draft.installmentCount - draft.alreadyPaid;
@@ -314,6 +372,13 @@ export class LocalOnboardingRepository {
           const existing = await db.debts.get(draft.id);
           if (existing) {
             if (existing.user_id !== userId) throw new DomainError('La deuda pertenece a otra cuenta.');
+            if (!updateExisting) continue;
+            await db.debts.put({
+              ...existing,
+              counterparty_name: draft.lenderName.trim(),
+              amount: draft.pendingAmountCents,
+              updated_at: now,
+            });
             continue;
           }
           const debt: Debt = {

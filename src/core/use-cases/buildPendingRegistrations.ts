@@ -12,10 +12,10 @@ import { clampDayToMonth } from './clampDayToMonth';
 import { registrationItemKey } from './registrationItemKey';
 
 export const REGISTRATION_LEAD_DAYS: Readonly<Record<RegistrationKind, number>> = {
-  income: 0,
-  recurrence: 0,
-  installment: 3,
-  card: 3,
+  income: 7,
+  recurrence: 7,
+  installment: 7,
+  card: 7,
 };
 
 export interface BuildPendingRegistrationsInput {
@@ -109,10 +109,23 @@ export function buildPendingRegistrations(input: BuildPendingRegistrationsInput)
   // 1. Income sources
   for (const source of incomeSources) {
     if (source.deleted_at) continue;
-    if (source.pay_day === undefined) continue;
     if (source.received_month === monthKey) continue;
     if (coveredIncomeSourceIds.has(source.id)) continue;
     const label = !source.name.trim() || source.name === 'Sueldo Base' ? 'Sueldo' : source.name.trim();
+    if (source.pay_day === undefined) {
+      const key = registrationItemKey('income', source.id, monthKey);
+      if (skippedKeys.has(key)) continue;
+      items.push({
+        key,
+        kind: 'income',
+        refId: source.id,
+        title: label,
+        amount: source.amount,
+        day: undefined,
+        overdue: false,
+      });
+      continue;
+    }
     maybePush('income', source.id, label, source.amount, source.pay_day);
   }
 
@@ -143,5 +156,5 @@ export function buildPendingRegistrations(input: BuildPendingRegistrationsInput)
     maybePush('card', account.id, `Pagar tarjeta ${account.name}`, owed, account.payment_day);
   }
 
-  return items.sort((a, b) => a.day - b.day || a.key.localeCompare(b.key));
+  return items.sort((a, b) => (a.day ?? 99) - (b.day ?? 99) || a.key.localeCompare(b.key));
 }

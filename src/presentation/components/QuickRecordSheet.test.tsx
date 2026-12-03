@@ -142,7 +142,7 @@ describe('QuickRecordSheet', () => {
     render(<Host onSaved={vi.fn()} />);
     expect(screen.getByRole('dialog', { name: 'Nuevo registro' })).toBeInTheDocument();
     const tabs = screen.getAllByRole('tab').map(tab => tab.textContent);
-    expect(tabs).toEqual(['Gasto', 'Ingreso', 'Mover', 'Hábito', 'Meta']);
+    expect(tabs).toEqual(['Gasto', 'Ingreso', 'Transferir', 'Hábito', 'Meta']);
     expect(screen.getByRole('tab', { name: 'Gasto' })).toHaveAttribute('aria-selected', 'true');
   });
 
@@ -151,7 +151,7 @@ describe('QuickRecordSheet', () => {
     expect(screen.getByTestId('movement-form')).toHaveAttribute('data-type', 'EXPENSE');
     unmount();
     render(<Host initialTab="transfer" onSaved={vi.fn()} />);
-    expect(screen.getByRole('tab', { name: 'Mover' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'Transferir' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByTestId('transfer-form')).toBeInTheDocument();
   });
 
@@ -171,7 +171,7 @@ describe('QuickRecordSheet', () => {
     const user = userEvent.setup();
     render(<Host onSaved={vi.fn()} />);
 
-    await user.click(screen.getByRole('tab', { name: 'Mover' }));
+    await user.click(screen.getByRole('tab', { name: 'Transferir' }));
     expect(screen.getByTestId('transfer-form')).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: 'Hábito' }));
@@ -189,7 +189,7 @@ describe('QuickRecordSheet', () => {
 
   it.each([
     ['Gasto', 'stub-save', 'movement'],
-    ['Mover', 'stub-transfer-save', 'transfer'],
+    ['Transferir', 'stub-transfer-save', 'transfer'],
     ['Hábito', 'stub-habit-save', 'habit'],
     ['Meta', 'stub-goal-save', 'goal'],
   ])('reports the saved kind and closes after saving from "%s"', async (tabName, button, kind) => {

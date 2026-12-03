@@ -46,6 +46,7 @@ export interface FinancesView {
 
 export interface FinancesData {
   loading: boolean;
+  fetching: boolean;
   view: FinancesView;
   /** Silent reload (used after edits/deletes whose repositories do not emit a local-change event in tests). */
   reload: () => Promise<void>;
@@ -166,7 +167,7 @@ export function useFinancesData(userId: string, refDateProp?: Date, refreshKey =
   const month = (refDateProp ?? new Date()).getMonth();
 
   const load = useCallback(() => loadRaw(userId, new Date(year, month, 1)), [userId, year, month]);
-  const { data: raw, loading, reload } = useLocalQuery({ load, initial: EMPTY, tables: WATCHED_TABLES });
+  const { data: raw, loading, fetching, reload } = useLocalQuery({ load, initial: EMPTY, tables: WATCHED_TABLES });
 
   // A bumped `refreshKey` reloads silently (no skeleton); the first value is already covered by the mount load.
   const seenKey = useRef(refreshKey);
@@ -177,5 +178,5 @@ export function useFinancesData(userId: string, refDateProp?: Date, refreshKey =
   }, [refreshKey, reload]);
 
   const view = useMemo(() => buildView(raw), [raw]);
-  return { loading, view, reload };
+  return { loading, fetching, view, reload };
 }

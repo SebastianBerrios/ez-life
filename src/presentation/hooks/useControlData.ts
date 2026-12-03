@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { LocalHabitRepository } from '../../infrastructure/repositories/local/LocalHabitRepository';
 import { LocalTaskRepository } from '../../infrastructure/repositories/local/LocalTaskRepository';
 import { LocalGoalRepository } from '../../infrastructure/repositories/local/LocalGoalRepository';
@@ -50,6 +50,7 @@ async function loadRaw(userId: string): Promise<Raw> {
 export interface ControlData {
   loading: boolean;
   view: ControlView;
+  isBusy: (key: string) => boolean;
   /** Marks today's completion of a habit (appends one; a day already done is left alone). */
   completeHabit: (habitId: string) => Promise<void>;
   completeTask: (taskId: string) => Promise<void>;
@@ -86,9 +87,17 @@ export function useControlData(userId: string): ControlData {
   }, [reload]);
 
   const inFlight = useRef(new Set<string>());
+  const [busyKeys, setBusyKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const isBusy = useCallback((key: string) => busyKeys.has(key), [busyKeys]);
+
   const runOnce = useCallback(async <T,>(key: string, action: () => Promise<T>): Promise<T | undefined> => {
     if (inFlight.current.has(key)) return undefined;
     inFlight.current.add(key);
+    setBusyKeys(prev => {
+      const next = new Set(prev);
+      next.add(key);
+      return next;
+    });
     try {
       const result = await action();
       await reload();
@@ -98,6 +107,12 @@ export function useControlData(userId: string): ControlData {
       return undefined;
     } finally {
       inFlight.current.delete(key);
+      setBusyKeys(prev => {
+        if (!prev.has(key)) return prev;
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
     }
   }, [reload]);
 
@@ -152,7 +167,7 @@ export function useControlData(userId: string): ControlData {
   }, [reload]);
 
   return {
-    loading, view, completeHabit, completeTask, addQuickTask, stopTaskRecurrence, incrementGoal, toggleMilestone,
+    loading, view, isBusy, completeHabit, completeTask, addQuickTask, stopTaskRecurrence, incrementGoal, toggleMilestone,
     deleteHabit, deleteTask, deleteGoal, deleteSavingsGoal,
   };
 }

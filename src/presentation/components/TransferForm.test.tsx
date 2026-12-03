@@ -143,7 +143,6 @@ describe('TransferForm', () => {
       render(<TransferForm userId="A" onComplete={vi.fn()} />);
       await user.click(await screen.findByRole('button', { name: 'Crear cuenta' }));
       await user.type(screen.getByLabelText('Nombre de la cuenta'), 'BCP');
-      await user.click(screen.getByRole('button', { name: /Más opciones/i }));
       await user.type(screen.getByLabelText('Saldo inicial'), '100.50');
       await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
 
@@ -162,6 +161,29 @@ describe('TransferForm', () => {
       expect(await screen.findByText('Necesitas al menos dos cuentas')).toBeInTheDocument();
       expect(repos.saveAccount).not.toHaveBeenCalled();
     });
+  });
+
+  it('supports switching to Retirar efectivo mode to target the cash account', async () => {
+    const user = userEvent.setup();
+    render(<TransferForm userId="A" onComplete={vi.fn()} />);
+    await screen.findByRole('radiogroup', { name: 'Cuenta de origen' });
+
+    await user.click(screen.getByRole('tab', { name: 'Retirar efectivo' }));
+
+    const from = screen.getByRole('radiogroup', { name: 'Cuenta de origen' });
+    const to = screen.getByRole('radiogroup', { name: 'Cuenta de destino' });
+    expect(from.querySelector('input:checked')?.closest('label')).toHaveTextContent('BCP');
+    expect(to.querySelector('input:checked')?.closest('label')).toHaveTextContent('Efectivo');
+
+    await user.type(screen.getByLabelText('Monto'), '50');
+    await user.click(screen.getByRole('button', { name: 'Guardar transferencia' }));
+    await waitFor(() => expect(repos.saveMovement).toHaveBeenCalledWith(expect.objectContaining({
+      type: 'TRANSFER',
+      account_id: 'bank',
+      to_account_id: cashId,
+      amount: 5000,
+      description: 'Retiro en efectivo',
+    })));
   });
 
   it('prefills origin, destination, amount and description from initialValues (card payment)', async () => {

@@ -1,7 +1,7 @@
 import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import Navigation from './BottomNav';
+import Navigation, { AccountAvatar } from './BottomNav';
 
 vi.mock('../hooks/useOnlineStatus', () => ({ useOnlineStatus: () => true }));
 vi.mock('./ThemeToggle', () => ({ ThemeToggle: () => <button type="button">Tema</button> }));
@@ -33,5 +33,22 @@ describe('BottomNav tour anchors and responsive breakpoint', () => {
     expect(screen.getByRole('button', { name: 'Control y hábitos' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Espacio compartido' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mi progreso' })).toBeInTheDocument();
+  });
+
+  it('AccountAvatar shows skeleton while loading, reveals image on load, and falls back to icon on error', () => {
+    const { container, rerender } = render(<AccountAvatar avatarUrl="https://example.com/avatar.png" className="size-8" />);
+    expect(screen.getByTestId('avatar-skeleton')).toBeInTheDocument();
+    const img = screen.getByAltText('Foto de perfil');
+    expect(img).toHaveClass('opacity-0');
+
+    fireEvent.load(img);
+    expect(screen.queryByTestId('avatar-skeleton')).toBeNull();
+    expect(img).toHaveClass('opacity-100');
+
+    rerender(<AccountAvatar avatarUrl="https://example.com/broken.png" className="size-8" />);
+    const brokenImg = screen.getByAltText('Foto de perfil');
+    fireEvent.error(brokenImg);
+    expect(screen.queryByAltText('Foto de perfil')).toBeNull();
+    expect(container.querySelector('svg')).not.toBeNull();
   });
 });

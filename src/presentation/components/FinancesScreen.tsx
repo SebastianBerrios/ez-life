@@ -3,11 +3,14 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Segmented } from '@/components/ui/segmented';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { cn } from '@/lib/utils';
 import { buildMovementsCsv } from '../../core/use-cases/exportMovements';
 import { useFinancesData } from '../hooks/useFinancesData';
 import { useHideAmounts } from '../hooks/useHideAmounts';
 import { useOnlineStatus } from '../hooks/useOnlineStatus';
-import type { MovementFocus } from '../../core/use-cases/paletteCommand';
+import type { AccountFocus, LoanFocus, MovementFocus } from '../../core/use-cases/paletteCommand';
+import type { FinancesCreditCardItem } from '../../core/use-cases/buildFinancesHero';
+import type { TransferInitialValues } from './TransferForm';
 import { downloadTextFile } from '../lib/downloadTextFile';
 import { loadExportLookups } from '../lib/loadExportLookups';
 import MovementList from './MovementList';
@@ -16,13 +19,15 @@ import DebtForm from './DebtForm';
 import FinancesHeader from './finances/FinancesHeader';
 import RuleSection from './finances/RuleSection';
 import LoansSection from './finances/LoansSection';
+import FinancesConfigSection from './finances/FinancesConfigSection';
 
-export type FinancesTab = 'movements' | 'budget' | 'loans';
+export type FinancesTab = 'movements' | 'budget' | 'loans' | 'config';
 
 const TAB_OPTIONS = [
   { value: 'movements', label: 'Movimientos' },
   { value: 'budget', label: 'Regla 50/30/20' },
   { value: 'loans', label: 'Préstamos' },
+  { value: 'config', label: 'Configuración' },
 ];
 
 interface Props {
@@ -33,16 +38,28 @@ interface Props {
   initialTab?: FinancesTab;
   /** Opens the app-level movement form. */
   onNewMovement: () => void;
+  /** Opens the app-level transfer form. */
+  onTransfer?: (preset?: TransferInitialValues) => void;
+  /** Opens the app-level transfer form prefilled to pay a credit card. */
+  onPayCreditCard?: (card: FinancesCreditCardItem) => void;
   /** Opens credit card settings for cards without a credit limit. */
   onAddCreditLimit?: (accountId: string) => void;
   /** Bumped by the app shell after a movement is saved, to reload the screen's data. */
   movementsRefreshKey?: number;
   /** Movement a ⌘K selection wants shown (its edit sheet opens, or its row is revealed). */
   focus?: MovementFocus;
-  /** Changes every time the same movement is requested again. */
+  /** Loan/card/debt from Resumen -> Deudas or search that Préstamos should reveal. */
+  loanFocus?: LoanFocus;
+  /** Account from ⌘K that Configuración should reveal. */
+  accountFocus?: AccountFocus;
+  /** Changes every time the same item is requested again. */
   focusNonce?: number;
   /** Called once the request was served so the shell can forget it. */
   onFocusHandled?: () => void;
+  /** Opens a specific account's edit sheet inside Configuración. */
+  editAccountId?: string;
+  editAccountNonce?: number;
+  onEditAccountHandled?: () => void;
 }
 
 function monthKey(date: Date): string {
@@ -50,23 +67,30 @@ function monthKey(date: Date): string {
 }
 
 /**
- * Finanzas (spec 014): 3-tab Segmented view (Movimientos, Regla 50/30/20, Préstamos)
- * across all viewports, with 1 hero figure per tab, warm rounded cards, and zero KPI grids or tables.
+ * Finanzas (spec 014, spec 021): 4-tab Segmented view (Movimientos, Regla 50/30/20, Préstamos, Configuración)
+ * across all viewports, with warm rounded cards and zero KPI grids or tables.
  */
 export default function FinancesScreen({
   userId,
   refDate,
   initialTab = 'movements',
   onNewMovement,
+  onTransfer,
+  onPayCreditCard,
   onAddCreditLimit,
   movementsRefreshKey = 0,
   focus,
+  loanFocus,
+  accountFocus,
   focusNonce,
   onFocusHandled,
+  editAccountId,
+  editAccountNonce,
+  onEditAccountHandled,
 }: Props) {
   const online = useOnlineStatus();
   const { hidden, toggle: toggleHidden } = useHideAmounts();
-  const { loading, view, reload } = useFinancesData(userId, refDate, movementsRefreshKey);
+  const { loading, fetching, view, reload } = useFinancesData(userId, refDate, movementsRefreshKey);
 
   const [tab, setTab] = useState<FinancesTab>(initialTab);
   const [showDebtForm, setShowDebtForm] = useState(false);
@@ -78,6 +102,8 @@ export default function FinancesScreen({
 
   useEffect(() => { setTab(initialTab); }, [initialTab]);
   useEffect(() => { if (focus) setTab('movements'); }, [focus, focusNonce]);
+  useEffect(() => { if (loanFocus) setTab('loans'); }, [loanFocus, focusNonce]);
+  useEffect(() => { if (accountFocus || editAccountId) setTab('config'); }, [accountFocus, focusNonce, editAccountId, editAccountNonce]);
 
   const handleExport = useCallback(async () => {
     setExporting(true);
@@ -115,14 +141,15 @@ export default function FinancesScreen({
         onValueChange={(value) => setTab(value as FinancesTab)}
         options={TAB_OPTIONS}
         fullWidth
-        className="max-sm:[&>button]:px-2 max-sm:[&>button]:text-body-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="max-sm:[&>button]:px-1.5 max-sm:[&>button]:text-xs [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       />
 
       <div
         role="tabpanel"
         id={`finances-panel-${tab}`}
         aria-labelledby={`finances-tab-${tab}`}
-        className="flex flex-col gap-4"
+        aria-busy={fetching && !loading ? true : undefined}
+        className={cn('flex flex-col gap-4 transition-opacity', fetching && !loading && 'opacity-75')}
       >
         {tab === 'movements' && (
           <MovementList
@@ -140,7 +167,13 @@ export default function FinancesScreen({
           />
         )}
         {tab === 'budget' && (
-          <RuleSection rule={view.rule} savingsBucketIds={view.savingsBucketIds} hidden={hidden} />
+          <RuleSection
+            rule={view.rule}
+            savingsBucketIds={view.savingsBucketIds}
+            loading={loading}
+            hidden={hidden}
+            onOpenConfig={() => setTab('config')}
+          />
         )}
         {tab === 'loans' && (
           <LoansSection
@@ -149,10 +182,31 @@ export default function FinancesScreen({
             hasLoansOrDebts={hasLoansOrDebts}
             installmentRefreshKey={installmentLoansRefreshKey}
             debtRefreshKey={debtsRefreshKey}
+            loading={loading}
             hidden={hidden}
             onNewInstallmentLoan={() => setShowInstallmentLoanForm(true)}
             onNewDebt={() => setShowDebtForm(true)}
-            onAddCreditLimit={onAddCreditLimit}
+            onAddCreditLimit={onAddCreditLimit ?? ((accountId) => {
+              setTab('config');
+              void accountId;
+            })}
+            onPayCreditCard={onPayCreditCard}
+            focus={loanFocus}
+            focusNonce={focusNonce}
+            onFocusHandled={onFocusHandled}
+          />
+        )}
+        {tab === 'config' && (
+          <FinancesConfigSection
+            userId={userId}
+            focus={accountFocus}
+            focusNonce={focusNonce}
+            onFocusHandled={onFocusHandled}
+            editAccountId={editAccountId}
+            editAccountNonce={editAccountNonce}
+            onEditAccountHandled={onEditAccountHandled}
+            onTransfer={(fromAccountId) => onTransfer?.(fromAccountId ? { fromAccountId } : undefined)}
+            onChanged={() => { void reload(); }}
           />
         )}
       </div>

@@ -233,7 +233,7 @@ describe('CommandPalette', () => {
       ['habit', 'meditacion', 'palette-option-habit:h1', ['control', { focus: { kind: 'habit', id: 'h1' } }]],
       ['goal', 'correr', 'palette-option-goal:g1', ['control', { focus: { kind: 'goal', id: 'g1' } }]],
       ['savings goal', 'cusco', 'palette-option-savings-goal:sg1', ['control', { focus: { kind: 'savings-goal', id: 'sg1' } }]],
-      ['account', 'bcp', 'palette-option-account:a1', ['settings', { focus: { kind: 'account', id: 'a1' } }]],
+      ['account', 'bcp', 'palette-option-account:a1', ['finances', { financesTab: 'config', focus: { kind: 'account', id: 'a1' } }]],
     ];
 
     it.each(cases)('%s: clicking navigates and closes', async (_label, query, testId, expected) => {

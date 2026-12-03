@@ -13,6 +13,7 @@ const INITIAL_VISIBLE_COUNT = 3;
 interface Props {
   items: PendingRegistration[];
   hidden?: boolean;
+  skippingKey?: string | null;
   onRegister: (item: PendingRegistration) => void;
   onSkip: (item: PendingRegistration) => void;
 }
@@ -22,15 +23,15 @@ interface Props {
  * Pure presentation: receives ordered items and callbacks from `useSummaryData`.
  * "Registrar" is a secondary button so "+" remains the sole primary CTA (FR-038).
  */
-export default function PendingRegistrations({ items, hidden = false, onRegister, onSkip }: Props) {
+export default function PendingRegistrations({ items, hidden = false, skippingKey = null, onRegister, onSkip }: Props) {
   const [expanded, setExpanded] = useState(false);
 
-  // Overdue items always appear first, then ordered by day of month.
+  // Overdue items always appear first, then ordered by day of month (unscheduled monthly items last).
   const ordered = useMemo(
     () =>
       [...items].sort((a, b) => {
         if (a.overdue !== b.overdue) return a.overdue ? -1 : 1;
-        return a.day - b.day || a.key.localeCompare(b.key);
+        return (a.day ?? 99) - (b.day ?? 99) || a.key.localeCompare(b.key);
       }),
     [items],
   );
@@ -67,7 +68,7 @@ export default function PendingRegistrations({ items, hidden = false, onRegister
             >
               <div className="min-w-0">
                 <p className="truncate text-sm text-foreground">
-                  {`${item.title} · ${money(item.amount)} · día ${item.day}`}
+                  {`${item.title} · ${money(item.amount)} · ${item.day !== undefined ? `día ${item.day}` : 'mensual'}`}
                 </p>
                 {item.overdue && (
                   <p className="text-xs text-muted-foreground">Pendiente de días anteriores</p>
@@ -88,6 +89,8 @@ export default function PendingRegistrations({ items, hidden = false, onRegister
                   type="button"
                   variant="ghost"
                   size="sm"
+                  loading={skippingKey === item.key}
+                  disabled={skippingKey !== null}
                   className="min-h-11 text-muted-foreground"
                   onClick={() => onSkip(item)}
                 >

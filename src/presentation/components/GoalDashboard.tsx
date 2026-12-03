@@ -5,7 +5,7 @@ import { LocalGoalRepository } from '../../infrastructure/repositories/local/Loc
 import { Goal } from '../../core/domain/models/types';
 import { calculateGoalProgress } from '../../core/use-cases/calculateGoalProgress';
 import { Progress } from '@/components/ui/progress';
-import { Skeleton } from '@/components/ui/skeleton';
+import { GoalDashboardSkeleton } from './skeletons';
 import { onLocalChanges } from '../../infrastructure/db/localChanges';
 import { onSyncCompleted } from '../../infrastructure/sync/syncEvents';
 
@@ -42,7 +42,7 @@ export default function GoalDashboard({ userId }: Props) {
   useEffect(() => onSyncCompleted(() => { void load(); }), [load]);
 
   if (loading) {
-    return <Skeleton className="h-24 w-full rounded-lg" />;
+    return <GoalDashboardSkeleton />;
   }
 
   if (goals.length === 0) {

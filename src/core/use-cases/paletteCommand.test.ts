@@ -42,7 +42,11 @@ describe('paletteCommand', () => {
     expect(command('savings-goal:sg1')).toEqual({ type: 'navigate', route: 'control', options: { focus: { kind: 'savings-goal', id: 'sg1' } } });
   });
 
-  it('sends an account to Ajustes', () => {
-    expect(command('account:a1')).toEqual({ type: 'navigate', route: 'settings', options: { focus: { kind: 'account', id: 'a1' } } });
+  it('sends an account to Finanzas > Configuración', () => {
+    expect(command('account:a1')).toEqual({
+      type: 'navigate',
+      route: 'finances',
+      options: { financesTab: 'config', focus: { kind: 'account', id: 'a1' } },
+    });
   });
 });

@@ -334,16 +334,20 @@ describe('useSummaryData', () => {
         owed: 80000,
         creditLimit: undefined,
         paymentDay: 15,
+        paidThisMonthCents: 0,
       }),
     ]);
 
-    // Settled loan excluded; active loan has 10 remaining * 250 = 2500
+    // Settled loan excluded; active loan has 10 remaining * 250 = 2500 and tracks paid installments/amount
     expect(result.current.view.debts.loans).toHaveLength(1);
     expect(result.current.view.debts.loans[0]).toMatchObject({
       id: 'loan-active',
       name: 'Interbank',
       remainingBalanceCents: 250000,
       paymentDay: 20,
+      installmentCount: 12,
+      paidInstallments: 2,
+      paidAmountCents: 50000,
     });
     expect(result.current.view.debts.loans[0].nextInstallment.amountCents).toBe(25000);
 

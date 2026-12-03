@@ -1,6 +1,6 @@
 import { db, type SyncQueueItem } from '../db/db';
 import { getSupabaseBrowserClient } from '../supabase/client';
-import { emitSyncCompleted } from './syncEvents';
+import { emitSyncCompleted, emitSyncStarted } from './syncEvents';
 import { fromRemoteRecord, toRemoteRecord } from './recordAdapter';
 
 const tables = [
@@ -9,6 +9,25 @@ const tables = [
   'shared_spaces', 'memberships', 'shared_invites', 'shared_movements', 'habits',
   'achievement_receipts', 'habit_completions', 'goals', 'tasks', 'installment_loans', 'installment_payments',
 ] as const;
+
+type TableName = typeof tables[number];
+
+// Pull runs in dependency-safe parallel waves (parent tables before children) to avoid ~23 sequential round-trips.
+const pullWaves: readonly (readonly TableName[])[] = [
+  [
+    'profiles', 'reminder_skips', 'income_sources', 'distribution_categories', 'savings_goals',
+    'payment_accounts', 'notifications', 'debts', 'shared_spaces', 'habits',
+    'achievement_receipts', 'goals', 'tasks', 'installment_loans',
+  ],
+  [
+    'expense_categories', 'movement_recurrences', 'memberships', 'shared_invites',
+    'habit_completions', 'installment_payments',
+  ],
+  [
+    'expense_subcategories', 'movements', 'shared_movements',
+  ],
+];
+
 const pageSize = 500;
 
 export class CustomSyncLayer {
@@ -28,6 +47,26 @@ export class CustomSyncLayer {
           ? await db.installment_loans.get(String(item.data.installment_loan_id)) : undefined;
     return parent?.user_id;
   }
+  private async pullTable(
+    supabase: ReturnType<typeof getSupabaseBrowserClient>,
+    tableName: TableName,
+    sameSession: () => Promise<boolean>,
+  ): Promise<Record<string, unknown>[] | null> {
+    const records: Record<string, unknown>[] = [];
+    let afterId: string | undefined;
+    while (true) {
+      let query = supabase.from(tableName).select('*').order('id').limit(pageSize);
+      if (afterId) query = query.gt('id', afterId);
+      const { data, error } = await query;
+      if (!await sameSession()) return null;
+      if (error) throw new Error(`Pull ${tableName}: ${error.message}`);
+      const page = (data ?? []).map(fromRemoteRecord);
+      records.push(...page);
+      if (page.length < pageSize) break;
+      afterId = String(page[page.length - 1].id);
+    }
+    return records;
+  }
   private async performSync(): Promise<boolean> {
     if (!navigator.onLine) return false;
     const supabase = getSupabaseBrowserClient();
@@ -35,22 +74,21 @@ export class CustomSyncLayer {
     const userId = session?.user.id;
     if (!userId) return false;
     const sameSession = async () => (await supabase.auth.getSession()).data.session?.user.id === userId;
+    emitSyncStarted();
     try {
-      for (const tableName of tables) {
-        const records: Record<string, unknown>[] = [];
-        let afterId: string | undefined;
-        while (true) {
-          let query = supabase.from(tableName).select('*').order('id').limit(pageSize);
-          if (afterId) query = query.gt('id', afterId);
-          const { data, error } = await query;
-          if (!await sameSession()) return false;
-          if (error) throw new Error(`Pull ${tableName}: ${error.message}`);
-          const page = (data ?? []).map(fromRemoteRecord);
-          records.push(...page);
-          if (page.length < pageSize) break;
-          afterId = String(page[page.length - 1].id);
+      for (const wave of pullWaves) {
+        const waveResults = await Promise.all(
+          wave.map(async tableName => ({
+            tableName,
+            records: await this.pullTable(supabase, tableName, sameSession),
+          })),
+        );
+        if (waveResults.some(result => result.records === null) || !await sameSession()) {
+          return false;
         }
-        await db.applyRemoteRecords(tableName, records);
+        for (const { tableName, records } of waveResults) {
+          if (records) await db.applyRemoteRecords(tableName, records);
+        }
       }
       const pending = await db.sync_queue.orderBy('created_at').toArray();
       const latest = new Map<string, SyncQueueItem>();

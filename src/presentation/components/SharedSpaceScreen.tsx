@@ -10,7 +10,7 @@ import SharedSpaceSettings from './SharedSpaceSettings';
 import { Panel, PanelBody, PanelHeader } from '@/components/ui/panel';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
+import { SharedSpaceSkeleton } from './skeletons';
 
 interface Props {
   userId: string;
@@ -52,7 +52,7 @@ export default function SharedSpaceScreen({ userId, onCreate, onJoin, onAddMovem
   }, [loadSpaces, refreshKey]);
 
   if (loading) {
-    return <Skeleton className="h-28 w-full rounded-card" />;
+    return <SharedSpaceSkeleton />;
   }
 
   if (spaces.length === 0 && leftSpaces.length === 0) {

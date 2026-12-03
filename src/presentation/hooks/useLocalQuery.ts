@@ -13,8 +13,10 @@ interface Options<T> {
 
 export interface LocalQuery<T> {
   data: T;
-  /** True until the first load of the current query settles; silent reloads never set it. */
+  /** True until the very first load settles; query parameter changes keep previous data visible via `fetching`. */
   loading: boolean;
+  /** True while an explicit or parameter-driven reload is running after the first load. */
+  fetching: boolean;
   /** Reloads silently (no skeleton flash). */
   reload: () => Promise<void>;
 }
@@ -27,29 +29,38 @@ export interface LocalQuery<T> {
 export function useLocalQuery<T>({ load, initial, tables }: Options<T>): LocalQuery<T> {
   const [data, setData] = useState<T>(initial);
   const [loading, setLoading] = useState(true);
+  const [fetching, setFetching] = useState(true);
+  const hasLoaded = useRef(false);
   const generation = useRef(0);
 
-  const reload = useCallback(async () => {
+  const runLoad = useCallback(async (options?: { showFetching?: boolean }) => {
     const request = ++generation.current;
+    if (options?.showFetching) setFetching(true);
     try {
       const next = await load();
       if (request === generation.current) setData(next);
     } catch (error) {
       console.error(error);
     } finally {
-      if (request === generation.current) setLoading(false);
+      if (request === generation.current) {
+        hasLoaded.current = true;
+        setLoading(false);
+        setFetching(false);
+      }
     }
   }, [load]);
 
+  const reload = useCallback(() => runLoad(), [runLoad]);
+
   useEffect(() => {
-    setLoading(true);
-    void reload();
-  }, [reload]);
+    if (!hasLoaded.current) setLoading(true);
+    void runLoad({ showFetching: true });
+  }, [runLoad]);
 
   // Data arriving after the first render (another device, a sheet save, a habit check) must show up.
   useEffect(() => onSyncCompleted(() => { void reload(); }), [reload]);
   // `tables` is a stable module-level list at every call site, so it is safe in the dependency array.
   useEffect(() => onLocalChanges(tables, () => { void reload(); }), [reload, tables]);
 
-  return { data, loading, reload };
+  return { data, loading, fetching, reload };
 }

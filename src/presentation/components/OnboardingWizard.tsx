@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Check } from 'lucide-react';
+import { Check, X } from 'lucide-react';
 import { LocalOnboardingRepository } from '../../infrastructure/repositories/local/LocalOnboardingRepository';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import OnboardingStep1 from './OnboardingStep1';
 import OnboardingStep2 from './OnboardingStep2';
@@ -18,6 +19,7 @@ interface Props {
   startStep?: WizardStepNumber;
   mode?: 'setup' | 'settings';
   onComplete: (profileId: string) => void;
+  onExit?: () => void;
 }
 
 const STEPS: readonly { number: WizardStepNumber; label: string }[] = [
@@ -29,36 +31,63 @@ const STEPS: readonly { number: WizardStepNumber; label: string }[] = [
   { number: 6, label: 'Categorías' },
 ] as const;
 
-function ProgressDots({ currentStep }: { currentStep: WizardStepNumber }) {
+function ProgressDots({
+  currentStep,
+  interactive,
+  onSelectStep,
+}: {
+  currentStep: WizardStepNumber;
+  interactive: boolean;
+  onSelectStep: (step: WizardStepNumber) => void;
+}) {
   return (
     <ol aria-label="Progreso de la configuración" className="mb-6 flex flex-wrap items-start justify-center gap-y-2 px-2">
       {STEPS.map((step, idx) => {
         const isCompleted = step.number < currentStep;
         const isActive = step.number === currentStep;
+        const circle = (
+          <span
+            className={cn(
+              'flex size-8 items-center justify-center rounded-full border text-xs font-medium transition-colors',
+              isCompleted && 'border-primary bg-primary text-primary-foreground',
+              isActive && 'border-primary bg-primary/15 text-foreground shadow-focus',
+              !isCompleted && !isActive && 'border-border bg-card text-muted-foreground',
+            )}
+          >
+            {isCompleted ? <Check aria-hidden="true" className="size-4" /> : step.number}
+          </span>
+        );
+        const label = (
+          <span className={cn('text-center text-xs', isActive ? 'font-medium text-foreground' : 'text-muted-foreground')}>
+            {step.label}
+          </span>
+        );
+
         return (
           <li
             key={step.number}
             aria-current={isActive ? 'step' : undefined}
             className="flex items-start"
           >
-            <div className="flex w-14 flex-col items-center gap-1 sm:w-16">
-              <span
-                className={cn(
-                  'flex size-8 items-center justify-center rounded-full border text-xs font-medium transition-colors',
-                  isCompleted && 'border-primary bg-primary text-primary-foreground',
-                  isActive && 'border-primary bg-primary/15 text-foreground shadow-focus',
-                  !isCompleted && !isActive && 'border-border bg-card text-muted-foreground',
-                )}
+            {interactive ? (
+              <button
+                type="button"
+                onClick={() => onSelectStep(step.number)}
+                aria-label={`Ir al paso ${step.number}: ${step.label}`}
+                className="flex w-14 flex-col items-center gap-1 rounded-xl py-0.5 outline-none transition-opacity hover:opacity-85 focus-visible:shadow-focus sm:w-16"
               >
-                {isCompleted ? <Check aria-hidden="true" className="size-4" /> : step.number}
-              </span>
-              <span className={cn('text-center text-xs', isActive ? 'font-medium text-foreground' : 'text-muted-foreground')}>
-                {step.label}
-              </span>
-              <span className="sr-only">
-                {isCompleted ? 'Completado' : isActive ? `Paso ${step.number} de ${STEPS.length}, actual` : `Paso ${step.number} de ${STEPS.length}`}
-              </span>
-            </div>
+                {circle}
+                {label}
+              </button>
+            ) : (
+              <div className="flex w-14 flex-col items-center gap-1 sm:w-16">
+                {circle}
+                {label}
+              </div>
+            )}
+            <span className="sr-only">
+              {isCompleted ? 'Completado' : isActive ? `Paso ${step.number} de ${STEPS.length}, actual` : `Paso ${step.number} de ${STEPS.length}`}
+            </span>
             {idx < STEPS.length - 1 && (
               <span
                 aria-hidden="true"
@@ -72,26 +101,19 @@ function ProgressDots({ currentStep }: { currentStep: WizardStepNumber }) {
   );
 }
 
-export default function OnboardingWizard({ profileId, startStep = 1, mode = 'setup', onComplete }: Props) {
+export default function OnboardingWizard({ profileId, startStep = 1, mode = 'setup', onComplete, onExit }: Props) {
   const [currentStep, setCurrentStep] = useState<WizardStepNumber>(startStep);
   const [wizardProfileId, setWizardProfileId] = useState<string>(profileId);
 
-  const finishOrAdvance = (nextStep: WizardStepNumber, newProfileId?: string) => {
-    const id = newProfileId ?? wizardProfileId;
+  const advanceTo = (nextStep: WizardStepNumber, newProfileId?: string) => {
     if (newProfileId) setWizardProfileId(newProfileId);
-    if (mode === 'settings') {
-      onComplete(id);
-      return;
-    }
     setCurrentStep(nextStep);
   };
 
   const handleStep5Complete = async () => {
-    if (mode === 'settings') {
-      onComplete(wizardProfileId);
-      return;
+    if (mode === 'setup') {
+      await new LocalOnboardingRepository().completeStep(wizardProfileId, 5);
     }
-    await new LocalOnboardingRepository().completeStep(wizardProfileId, 5);
     setCurrentStep(6);
   };
 
@@ -102,47 +124,79 @@ export default function OnboardingWizard({ profileId, startStep = 1, mode = 'set
     onComplete(wizardProfileId);
   };
 
+  const isSettings = mode === 'settings';
+  const handleExit = () => {
+    if (onExit) onExit();
+    else onComplete(wizardProfileId);
+  };
+
   return (
     <main className="flex min-h-screen flex-col justify-center bg-background py-10 sm:px-6 lg:px-8">
-      <div className="mb-2 sm:mx-auto sm:w-full sm:max-w-lg">
-        <h1 className="mb-5 text-center font-fredoka text-headline-lg-mobile tracking-tight text-foreground">
-          ez<span className="text-primary">·</span>life
-        </h1>
-        <ProgressDots currentStep={currentStep} />
+      <div className="mb-2 px-4 sm:mx-auto sm:w-full sm:max-w-lg">
+        <div className="relative mb-5 flex items-center justify-center">
+          <h1 className="text-center font-fredoka text-headline-lg-mobile tracking-tight text-foreground">
+            ez<span className="text-primary">·</span>life
+          </h1>
+          {isSettings && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={handleExit}
+              className="absolute right-0"
+            >
+              <X className="size-4" aria-hidden="true" />
+              Salir
+            </Button>
+          )}
+        </div>
+        <ProgressDots
+          currentStep={currentStep}
+          interactive={isSettings}
+          onSelectStep={setCurrentStep}
+        />
       </div>
 
       <div key={currentStep} className="animate-fade-slide-up">
         {currentStep === 1 && (
           <OnboardingStep1
             profileId={wizardProfileId}
-            onComplete={(newId) => finishOrAdvance(2, newId)}
+            mode={mode}
+            onComplete={(newId) => advanceTo(2, newId)}
           />
         )}
 
         {currentStep === 2 && (
           <OnboardingStep2
             profileId={wizardProfileId}
-            onComplete={() => finishOrAdvance(3)}
+            mode={mode}
+            onBack={isSettings ? () => setCurrentStep(1) : undefined}
+            onComplete={() => advanceTo(3)}
           />
         )}
 
         {currentStep === 3 && (
           <OnboardingStep3
             profileId={wizardProfileId}
-            onComplete={() => finishOrAdvance(4)}
+            mode={mode}
+            onBack={isSettings ? () => setCurrentStep(2) : undefined}
+            onComplete={() => advanceTo(4)}
           />
         )}
 
         {currentStep === 4 && (
           <OnboardingStep4
             profileId={wizardProfileId}
-            onComplete={() => finishOrAdvance(5)}
+            mode={mode}
+            onBack={isSettings ? () => setCurrentStep(3) : undefined}
+            onComplete={() => advanceTo(5)}
           />
         )}
 
         {currentStep === 5 && (
           <OnboardingStep5
             profileId={wizardProfileId}
+            onBack={isSettings ? () => setCurrentStep(4) : undefined}
             onComplete={handleStep5Complete}
           />
         )}
@@ -150,6 +204,7 @@ export default function OnboardingWizard({ profileId, startStep = 1, mode = 'set
         {currentStep === 6 && (
           <OnboardingStep6
             profileId={wizardProfileId}
+            onBack={isSettings ? () => setCurrentStep(5) : undefined}
             onComplete={handleStep6Complete}
           />
         )}

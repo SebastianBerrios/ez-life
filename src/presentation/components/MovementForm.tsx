@@ -163,6 +163,7 @@ export default function MovementForm({
   const [quickPhrase, setQuickPhrase] = useState('');
   const [quickHint, setQuickHint] = useState<string | null>(null);
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
+  const [receiptImgLoaded, setReceiptImgLoaded] = useState(false);
   const [receiptStatus, setReceiptStatus] = useState<'idle' | 'scanning' | 'done' | 'fallback' | 'error'>('idle');
   const [receiptProgress, setReceiptProgress] = useState(0);
   const [receiptMessage, setReceiptMessage] = useState<string | null>(null);
@@ -174,6 +175,7 @@ export default function MovementForm({
   const [shareSpaceId, setShareSpaceId] = useState('');
 
   useEffect(() => { setSavedMessage(''); }, [type]);
+  useEffect(() => { setReceiptImgLoaded(false); }, [receiptPreviewUrl]);
 
   const categoryLabelId = useId();
   const subcategoryLabelId = useId();
@@ -750,12 +752,23 @@ export default function MovementForm({
             </div>
             {receiptPreviewUrl && (
               <div className="flex items-start gap-3 rounded-xl border border-border/60 bg-card p-2.5" data-testid="receipt-preview">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={receiptPreviewUrl}
-                  alt="Vista previa del comprobante"
-                  className="h-20 w-16 shrink-0 rounded-lg border border-border/50 object-cover"
-                />
+                <div className="relative h-20 w-16 shrink-0 overflow-hidden rounded-lg border border-border/50">
+                  {(!receiptImgLoaded || receiptStatus === 'scanning') && (
+                    <Skeleton className="absolute inset-0 size-full rounded-lg" aria-hidden="true" />
+                  )}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={receiptPreviewUrl}
+                    alt="Vista previa del comprobante"
+                    width={64}
+                    height={80}
+                    onLoad={() => setReceiptImgLoaded(true)}
+                    className={cn(
+                      'size-full object-cover transition-opacity duration-200',
+                      receiptImgLoaded ? 'opacity-100' : 'opacity-0',
+                    )}
+                  />
+                </div>
                 <div className="min-w-0 flex-1 space-y-1">
                   <p className="text-xs font-medium text-foreground">Comprobante adjunto (solo en este dispositivo)</p>
                   {receiptMessage && (

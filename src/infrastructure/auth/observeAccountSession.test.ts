@@ -80,3 +80,22 @@ it('reports syncError instead of starting onboarding when initial sync fails on 
   })));
   d2();
 });
+
+it('notifies immediately for returning local users (progress === 6) before background sync resolves', async () => {
+  mock.progress.mockResolvedValueOnce(6);
+  let resolveSync!: (value: boolean) => void;
+  const syncNow = vi.fn(() => new Promise<boolean>(resolve => { resolveSync = resolve; }));
+  const listener = vi.fn();
+  const dispose = observeAccountSession(syncNow, listener);
+
+  await waitFor(() => expect(listener).toHaveBeenCalledWith(expect.objectContaining({
+    completed: true,
+    startStep: 6,
+    syncError: false,
+  })));
+  await waitFor(() => expect(syncNow).toHaveBeenCalledTimes(1));
+
+  resolveSync(true);
+  await Promise.resolve();
+  dispose();
+});

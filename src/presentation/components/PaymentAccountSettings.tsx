@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Archive, Pencil, Plus } from 'lucide-react';
+import { Archive, ArrowLeftRight, Pencil, Plus } from 'lucide-react';
 import { LocalPaymentAccountRepository } from '../../infrastructure/repositories/local/LocalPaymentAccountRepository';
 import { LocalMovementRepository } from '../../infrastructure/repositories/local/LocalMovementRepository';
 import { onLocalChanges } from '../../infrastructure/db/localChanges';
@@ -12,8 +12,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Money } from '@/components/ui/money';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
-import { Skeleton } from '@/components/ui/skeleton';
 import PaymentAccountForm, { ACCOUNT_KIND_LABELS } from './PaymentAccountForm';
+import { ListRowsSkeleton } from './skeletons';
 
 type FormState = { open: boolean; existing?: PaymentAccount };
 
@@ -24,17 +24,19 @@ interface Props {
   /** Changes each time the caller re-requests editing the same account. */
   editNonce?: number;
   onEditHandled?: () => void;
+  onTransfer?: (fromAccountId?: string) => void;
 }
 
 /**
  * Settings → "Cuentas de pago": list, create, rename / edit the opening balance and archive.
  * Accounts are never deleted from here: one with movements would orphan them, so it is archived.
  */
-export default function PaymentAccountSettings({ userId, editAccountId, editNonce, onEditHandled }: Props) {
+export default function PaymentAccountSettings({ userId, editAccountId, editNonce, onEditHandled, onTransfer }: Props) {
   const [accounts, setAccounts] = useState<PaymentAccount[] | null>(null);
   const [movements, setMovements] = useState<Movement[]>([]);
   const [form, setForm] = useState<FormState>({ open: false });
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [archivingId, setArchivingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -77,19 +79,23 @@ export default function PaymentAccountSettings({ userId, editAccountId, editNonc
   }, [movements]);
 
   if (accounts === null) {
-    return <Skeleton className="h-24 w-full rounded-lg" />;
+    return <ListRowsSkeleton rows={2} compact />;
   }
 
   const visible = usableAccounts(accounts);
 
   const archive = async (account: PaymentAccount) => {
+    if (archivingId) return;
     setError(null);
+    setArchivingId(account.id);
     try {
       await new LocalPaymentAccountRepository().archive(account.id);
       setConfirmingId(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo archivar la cuenta.');
+    } finally {
+      setArchivingId(null);
     }
   };
 
@@ -122,8 +128,23 @@ export default function PaymentAccountSettings({ userId, editAccountId, editNonc
                 {confirmingId === account.id ? (
                   <div className="flex flex-wrap items-center gap-2" role="group" aria-label={`Confirmar archivar ${account.name}`}>
                     <span className="text-body-md text-foreground">¿Archivar esta cuenta?</span>
-                    <Button size="sm" variant="destructive" onClick={() => void archive(account)}>Sí, archivar</Button>
-                    <Button size="sm" variant="ghost" onClick={() => setConfirmingId(null)}>Cancelar</Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      loading={archivingId === account.id}
+                      disabled={archivingId !== null}
+                      onClick={() => void archive(account)}
+                    >
+                      Sí, archivar
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={archivingId === account.id}
+                      onClick={() => setConfirmingId(null)}
+                    >
+                      Cancelar
+                    </Button>
                   </div>
                 ) : (
                   <div className="flex gap-2">
@@ -152,10 +173,18 @@ export default function PaymentAccountSettings({ userId, editAccountId, editNonc
 
       {error && <p role="alert" className="text-body-md text-destructive">{error}</p>}
 
-      <Button variant="outline" className="w-full" onClick={() => setForm({ open: true })}>
-        <Plus />
-        Nueva cuenta
-      </Button>
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <Button variant="outline" className="flex-1" onClick={() => setForm({ open: true })}>
+          <Plus />
+          Nueva cuenta
+        </Button>
+        {onTransfer && visible.length >= 2 && (
+          <Button variant="secondary" className="flex-1" onClick={() => onTransfer()}>
+            <ArrowLeftRight />
+            Transferir entre cuentas
+          </Button>
+        )}
+      </div>
 
       <Sheet open={form.open} onOpenChange={open => { if (!open) setForm({ open: false }); }}>
         <SheetContent>

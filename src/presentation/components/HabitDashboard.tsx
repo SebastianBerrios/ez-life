@@ -7,7 +7,7 @@ import { currentHabitStreak } from '../../core/use-cases/buildHabitStreak';
 import { calculateHabitCompletionRate } from '../../core/use-cases/calculateHabitCompletionRate';
 import { calculateHabitStreakHistory } from '../../core/use-cases/evaluateHabitStreak';
 import { addDays, startOfDay } from '../../core/use-cases/calendar';
-import { Skeleton } from '@/components/ui/skeleton';
+import { HabitDashboardSkeleton } from './skeletons';
 import { onLocalChanges } from '../../infrastructure/db/localChanges';
 import { onSyncCompleted } from '../../infrastructure/sync/syncEvents';
 import { cn } from '@/lib/utils';
@@ -71,7 +71,7 @@ export default function HabitDashboard({ userId }: Props) {
   useEffect(() => onSyncCompleted(() => { void load(); }), [load]);
 
   if (loading) {
-    return <Skeleton className="h-24 w-full rounded-lg" />;
+    return <HabitDashboardSkeleton />;
   }
 
   if (habits.length === 0) {

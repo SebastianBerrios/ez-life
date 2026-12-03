@@ -7,6 +7,7 @@ import { LocalProfileRepository } from '../../infrastructure/repositories/local/
 import { onLocalChanges } from '../../infrastructure/db/localChanges';
 import { formatMovementWhen } from '../../core/use-cases/formatMovementWhen';
 import { Button } from '@/components/ui/button';
+import { NotificationListSkeleton } from './skeletons';
 import { cn } from '@/lib/utils';
 import { X, BellOff, PiggyBank, Trophy, Bell, HandCoins, Users, Flame, AlertTriangle, CalendarClock, type LucideIcon } from 'lucide-react';
 
@@ -35,6 +36,7 @@ interface Props {
 export default function NotificationHistory({ userId, onClose }: Props) {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [markingReadId, setMarkingReadId] = useState<string | null>(null);
 
   const loadNotifications = useCallback(async () => {
     try {
@@ -55,12 +57,16 @@ export default function NotificationHistory({ userId, onClose }: Props) {
   }, [loadNotifications]);
 
   const handleMarkRead = async (id: string) => {
+    if (markingReadId) return;
+    setMarkingReadId(id);
     try {
       const repo = new LocalNotificationRepository();
       await repo.markRead(id);
       await loadNotifications();
     } catch (err) {
       console.error(err);
+    } finally {
+      setMarkingReadId(null);
     }
   };
 
@@ -78,9 +84,7 @@ export default function NotificationHistory({ userId, onClose }: Props) {
         </Button>
       </div>
       <div>
-        {loading && (
-          <div role="status" className="py-4 text-center text-body-md text-muted-foreground">Cargando...</div>
-        )}
+        {loading && <NotificationListSkeleton />}
 
         {!loading && notifications.length === 0 && (
           <div className="space-y-2 py-8 text-center">
@@ -119,6 +123,8 @@ export default function NotificationHistory({ userId, onClose }: Props) {
                     <Button
                       variant="ghost"
                       size="sm"
+                      loading={markingReadId === n.id}
+                      disabled={markingReadId !== null}
                       onClick={() => handleMarkRead(n.id)}
                       className="shrink-0 text-primary hover:text-primary"
                     >

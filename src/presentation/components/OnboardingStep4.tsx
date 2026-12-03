@@ -1,9 +1,12 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
 import { uuidv7 } from 'uuidv7';
 import { LocalOnboardingRepository } from '../../infrastructure/repositories/local/LocalOnboardingRepository';
+import { LocalInstallmentLoanRepository } from '../../infrastructure/repositories/local/LocalInstallmentLoanRepository';
+import { LocalDebtRepository } from '../../infrastructure/repositories/local/LocalDebtRepository';
+import { centsToAmountInput } from '../../core/use-cases/addQuickAmount';
 import { parseMoney } from '../../core/use-cases/parseMoney';
 import { parseDayOfMonth } from '../../core/use-cases/parseDayOfMonth';
 import { validateOnboardingLoan, type OnboardingLoanDraft } from '../../core/use-cases/validateOnboardingLoan';
@@ -16,6 +19,8 @@ import { Panel, PanelBody, PanelHeader } from '@/components/ui/panel';
 interface Props {
   profileId: string;
   onComplete: () => void;
+  mode?: 'setup' | 'settings';
+  onBack?: () => void;
 }
 
 interface LoanRowState {
@@ -49,11 +54,60 @@ function parseNonNegativeInt(text: string, fallbackZero: boolean): number {
   return Number(trimmed);
 }
 
-export default function OnboardingStep4({ profileId, onComplete }: Props) {
+export default function OnboardingStep4({ profileId, onComplete, mode = 'setup', onBack }: Props) {
   const [loans, setLoans] = useState<LoanRowState[]>([createEmptyLoan()]);
   const [loanErrors, setLoanErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!profileId || mode !== 'settings') return;
+    let cancelled = false;
+    const loadExisting = async () => {
+      try {
+        const [existingLoans, existingDebts] = await Promise.all([
+          new LocalInstallmentLoanRepository().getAll(profileId),
+          new LocalDebtRepository().getAll(profileId),
+        ]);
+        if (cancelled) return;
+        const rows: LoanRowState[] = [
+          ...existingLoans
+            .filter(l => !l.deleted_at && l.status === 'active')
+            .map(l => ({
+              id: l.id,
+              lenderName: l.lender_name,
+              hasInstallments: true,
+              amountText: centsToAmountInput(l.amount),
+              installmentAmountText: centsToAmountInput(l.installment_amount),
+              installmentCountText: String(l.installment_count),
+              alreadyPaidText: String(Math.max(0, l.installment_count - l.remaining_installments)),
+              paymentDayText: l.payment_day !== undefined ? String(l.payment_day) : '',
+              pendingAmountText: '',
+            })),
+          ...existingDebts
+            .filter(d => !d.deleted_at && d.direction === 'borrowed' && d.amount - d.settled_amount > 0)
+            .map(d => ({
+              id: d.id,
+              lenderName: d.counterparty_name,
+              hasInstallments: false,
+              amountText: '',
+              installmentAmountText: '',
+              installmentCountText: '',
+              alreadyPaidText: '0',
+              paymentDayText: '',
+              pendingAmountText: centsToAmountInput(d.amount),
+            })),
+        ];
+        if (rows.length > 0) {
+          setLoans(rows);
+        }
+      } catch {
+        // Ignore read failures on preload
+      }
+    };
+    void loadExisting();
+    return () => { cancelled = true; };
+  }, [profileId, mode]);
 
   const updateLoan = (id: string, patch: Partial<LoanRowState>) => {
     setLoans(prev => prev.map(row => (row.id === id ? { ...row, ...patch } : row)));
@@ -139,7 +193,12 @@ export default function OnboardingStep4({ profileId, onComplete }: Props) {
 
     setIsSubmitting(true);
     try {
-      await new LocalOnboardingRepository().saveLoans(profileId, parsed);
+      const repo = new LocalOnboardingRepository();
+      if (mode === 'settings') {
+        await repo.saveLoans(profileId, parsed, undefined, { updateExisting: true });
+      } else {
+        await repo.saveLoans(profileId, parsed);
+      }
       onComplete();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'No se pudieron guardar tus préstamos.');
@@ -342,9 +401,16 @@ export default function OnboardingStep4({ profileId, onComplete }: Props) {
             {formError && <p role="alert" className="text-sm text-destructive">{formError}</p>}
 
             <div className="space-y-2 pt-2">
-              <Button type="submit" size="lg" disabled={isSubmitting} className="w-full">
-                {isSubmitting ? 'Guardando...' : 'Guardar préstamos y continuar'}
-              </Button>
+              <div className="flex gap-2">
+                {onBack && (
+                  <Button type="button" variant="outline" size="lg" disabled={isSubmitting} onClick={onBack}>
+                    Anterior
+                  </Button>
+                )}
+                <Button type="submit" size="lg" loading={isSubmitting} disabled={isSubmitting} className="flex-1">
+                  {isSubmitting ? 'Guardando...' : 'Guardar préstamos y continuar'}
+                </Button>
+              </div>
               <Button
                 type="button"
                 variant="secondary"

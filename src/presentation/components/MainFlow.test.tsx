@@ -149,7 +149,7 @@ vi.mock('./CommandPalette', () => ({
         <span>{`palette gamification:${String(gamificationVisible)}`}</span>
         <button onClick={() => { onOpenChange(false); onNavigate('finances', { financesTab: 'movements', focus: { kind: 'movement', id: 'm1', date: new Date(2026, 2, 14) } }); }}>pick-movement</button>
         <button onClick={() => { onOpenChange(false); onNavigate('control', { focus: { kind: 'task', id: 't1' } }); }}>pick-task</button>
-        <button onClick={() => { onOpenChange(false); onNavigate('settings', { focus: { kind: 'account', id: 'a1' } }); }}>pick-account</button>
+        <button onClick={() => { onOpenChange(false); onNavigate('finances', { financesTab: 'config', focus: { kind: 'account', id: 'a1' } }); }}>pick-account</button>
         <button onClick={() => { onOpenChange(false); onOpenQuickRecord('habit', 'task'); }}>pick-new-task</button>
         <button onClick={() => onOpenChange(false)}>close-palette</button>
       </div>
@@ -185,21 +185,25 @@ vi.mock('./Layout', () => ({
 }));
 
 vi.mock('./FinancesScreen', () => ({
-  default: function MockFinancesScreen({ refDate, initialTab, onNewMovement, movementsRefreshKey, focus, onFocusHandled }: {
+  default: function MockFinancesScreen({ refDate, initialTab, onNewMovement, movementsRefreshKey, focus, accountFocus, editAccountId, onFocusHandled }: {
     refDate?: Date;
     initialTab?: string;
     focus?: { kind: string; id: string };
+    accountFocus?: { kind: string; id: string };
+    editAccountId?: string;
     onFocusHandled?: () => void;
     onNewMovement: () => void;
     movementsRefreshKey?: number;
   }) {
     // Counts one "load" per refresh-key value: the real screen reloads its data when the shell bumps the key.
     React.useEffect(() => { movementListMounts(); }, [movementsRefreshKey]);
+    const activeFocus = focus ?? accountFocus;
     return (
       <div>
         <span>{`FinancesStub:${refDate?.getFullYear()}-${refDate?.getMonth()}`}</span>
         <span>{`FinancesTab:${initialTab}`}</span>
-        <span data-testid="finances-focus">{focus ? `${focus.kind}:${focus.id}` : 'none'}</span>
+        <span data-testid="finances-focus">{activeFocus ? `${activeFocus.kind}:${activeFocus.id}` : 'none'}</span>
+        <span data-testid="finances-edit-account">{editAccountId ?? 'none'}</span>
         <button onClick={() => onFocusHandled?.()}>finances-focus-handled</button>
         <button onClick={onNewMovement}>Nuevo Movimiento</button>
       </div>
@@ -271,7 +275,7 @@ describe('MainFlow — Nuevo Registro sheet (spec 010)', () => {
     render(<MainFlow />);
 
     await user.click(await screen.findByText('dashboard-quick-transfer'));
-    expect(await screen.findByRole('tab', { name: 'Mover' })).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('tab', { name: 'Transferir' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('complete-transfer')).toBeInTheDocument();
   });
 
@@ -280,7 +284,7 @@ describe('MainFlow — Nuevo Registro sheet (spec 010)', () => {
     render(<MainFlow />);
 
     await user.click(await screen.findByText('dashboard-quick-transfer'));
-    await screen.findByRole('tab', { name: 'Mover' });
+    await screen.findByRole('tab', { name: 'Transferir' });
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
@@ -297,7 +301,7 @@ describe('MainFlow — Nuevo Registro sheet (spec 010)', () => {
     expect(movementListMounts).toHaveBeenCalledTimes(1);
 
     await user.click(await screen.findByRole('button', { name: 'Nuevo Movimiento' }));
-    await user.click(await screen.findByRole('tab', { name: 'Mover' }));
+    await user.click(await screen.findByRole('tab', { name: 'Transferir' }));
     await user.click(await screen.findByText('complete-transfer'));
 
     await waitFor(() => expect(movementListMounts).toHaveBeenCalledTimes(2));
@@ -351,13 +355,14 @@ describe('MainFlow — shared month selector', () => {
 });
 
 describe('MainFlow — Resumen callbacks & mobile links (spec 013)', () => {
-  it('opens Ajustes on the requested credit card edit form when Resumen triggers onAddCreditLimit', async () => {
+  it('opens Finanzas Configuración on the requested credit card edit form when Resumen triggers onAddCreditLimit', async () => {
     const user = userEvent.setup();
     render(<MainFlow />);
 
     await user.click(await screen.findByText('dashboard-add-credit-limit'));
-    expect(screen.getByTestId('route')).toHaveTextContent('settings');
-    expect(await screen.findByTestId('settings-edit-account')).toHaveTextContent('legacy-card-1');
+    expect(screen.getByTestId('route')).toHaveTextContent('finances');
+    expect(screen.getByText('FinancesTab:config')).toBeInTheDocument();
+    expect(await screen.findByTestId('finances-edit-account')).toHaveTextContent('legacy-card-1');
   });
 
   it('keeps MobileRouteLinks under Resumen with showProgress tied to personal progress visibility', async () => {
@@ -513,12 +518,14 @@ describe('MainFlow — ⌘K command palette (spec 010)', () => {
     expect(await screen.findByTestId('finances-focus')).toHaveTextContent('none');
   });
 
-  it('sends an account to Ajustes with the focus request', async () => {
+  it('sends an account to Finanzas Configuración with the focus request', async () => {
     const user = userEvent.setup();
     render(<MainFlow />);
     await user.click(await screen.findByText('open-search'));
     await user.click(await screen.findByText('pick-account'));
-    expect(await screen.findByTestId('settings-focus')).toHaveTextContent('account:a1');
+    expect(screen.getByTestId('route')).toHaveTextContent('finances');
+    expect(screen.getByText('FinancesTab:config')).toBeInTheDocument();
+    expect(await screen.findByTestId('finances-focus')).toHaveTextContent('account:a1');
   });
 
   it('opens the Nuevo Registro sheet on the requested sub-form from a palette action', async () => {

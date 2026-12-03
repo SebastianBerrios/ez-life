@@ -6,6 +6,7 @@ import { LocalProfileRepository } from '../../infrastructure/repositories/local/
 import { LocalRegistrationRepository } from '../../infrastructure/repositories/local/LocalRegistrationRepository';
 import { LocalSavingsGoalRepository } from '../../infrastructure/repositories/local/LocalSavingsGoalRepository';
 import { LocalDebtRepository } from '../../infrastructure/repositories/local/LocalDebtRepository';
+import { LocalInstallmentLoanRepository } from '../../infrastructure/repositories/local/LocalInstallmentLoanRepository';
 import { useLocalQuery } from './useLocalQuery';
 import type {
   CardDebtSummary,
@@ -64,6 +65,7 @@ interface RawSummaryData {
   debts: Debt[];
   profile: Profile | undefined;
   regInputs: RegistrationRepositoryInputs;
+  paidByLoanId: Record<string, number>;
   loadedAt: Date;
 }
 
@@ -75,6 +77,7 @@ const EMPTY: RawSummaryData = {
   debts: [],
   profile: undefined,
   regInputs: EMPTY_REG_INPUTS,
+  paidByLoanId: {},
   loadedAt: new Date(),
 };
 
@@ -99,6 +102,19 @@ async function loadRaw(userId: string): Promise<RawSummaryData> {
     safe(() => new LocalRegistrationRepository().getInputs(userId, now), EMPTY_REG_INPUTS),
   ]);
 
+  const loanRepo = new LocalInstallmentLoanRepository();
+  const paidByLoanId: Record<string, number> = {};
+  if (regInputs.loans.length > 0) {
+    const paymentLists = await Promise.all(
+      regInputs.loans.map(loan => safe(() => loanRepo.getPayments(loan.id), [])),
+    );
+    regInputs.loans.forEach((loan, idx) => {
+      paidByLoanId[loan.id] = paymentLists[idx]
+        .filter(payment => !payment.deleted_at)
+        .reduce((sum, payment) => sum + payment.amount, 0);
+    });
+  }
+
   return {
     allMovements,
     accounts,
@@ -107,6 +123,7 @@ async function loadRaw(userId: string): Promise<RawSummaryData> {
     debts,
     profile,
     regInputs,
+    paidByLoanId,
     loadedAt: now,
   };
 }
@@ -119,22 +136,31 @@ export interface SummaryAccountItem {
   balanceCents: number;
 }
 
+export interface SummaryCardItem extends CardDebtSummary {
+  paidThisMonthCents: number;
+}
+
 export interface SummaryLoanItem {
   id: string;
   name: string;
   remainingBalanceCents: number;
   nextInstallment: NextInstallment;
   paymentDay?: number;
+  installmentCount: number;
+  paidInstallments: number;
+  paidAmountCents: number;
 }
 
 export interface SummaryInformalDebtItem {
   id: string;
   name: string;
   remainingBalanceCents: number;
+  totalAmountCents: number;
+  paidAmountCents: number;
 }
 
 export interface SummaryDebts {
-  cards: CardDebtSummary[];
+  cards: SummaryCardItem[];
   loans: SummaryLoanItem[];
   informalDebts: SummaryInformalDebtItem[];
 }
@@ -155,6 +181,7 @@ export interface SummaryView {
 
 export interface SummaryData {
   loading: boolean;
+  fetching: boolean;
   view: SummaryView;
   register: (item: PendingRegistration) => RegistrationPrefill;
   skip: (item: PendingRegistration) => Promise<void>;
@@ -172,7 +199,7 @@ export function useSummaryData(userId: string, refDateProp?: Date): SummaryData 
   const refDate = useMemo(() => new Date(year, month, 1), [year, month]);
 
   const load = useCallback(() => loadRaw(userId), [userId]);
-  const { data: raw, loading, reload } = useLocalQuery({ load, initial: EMPTY, tables: WATCHED_TABLES });
+  const { data: raw, loading, fetching, reload } = useLocalQuery({ load, initial: EMPTY, tables: WATCHED_TABLES });
 
   const view = useMemo<SummaryView>(() => {
     const balance = calculateMonthBalance({
@@ -217,14 +244,20 @@ export function useSummaryData(userId: string, refDateProp?: Date): SummaryData 
 
     const loans: SummaryLoanItem[] = [];
     for (const loan of raw.regInputs.loans) {
+      if (loan.deleted_at) continue;
       const next = nextInstallment(loan);
       if (!next) continue;
+      const paidInstallments = Math.max(0, loan.installment_count - loan.remaining_installments);
+      const recordedPaymentsCents = raw.paidByLoanId[loan.id] ?? 0;
       loans.push({
         id: loan.id,
         name: loan.lender_name,
         remainingBalanceCents: loan.remaining_installments * loan.installment_amount,
         nextInstallment: next,
         paymentDay: loan.payment_day,
+        installmentCount: loan.installment_count,
+        paidInstallments,
+        paidAmountCents: Math.max(recordedPaymentsCents, paidInstallments * loan.installment_amount),
       });
     }
 
@@ -234,12 +267,27 @@ export function useSummaryData(userId: string, refDateProp?: Date): SummaryData 
         id: d.id,
         name: d.counterparty_name,
         remainingBalanceCents: d.amount - d.settled_amount,
+        totalAmountCents: d.amount,
+        paidAmountCents: d.settled_amount,
       }));
 
     const [cycleStart, cycleEnd] = calculateMonthlyCycle(refDate);
     const cycleMovements = raw.allMovements.filter(
       m => !m.deleted_at && m.date >= cycleStart && m.date <= cycleEnd,
     );
+    const paidThisMonthByCard = new Map<string, number>();
+    for (const m of cycleMovements) {
+      if (m.type === 'TRANSFER' && m.to_account_id) {
+        paidThisMonthByCard.set(
+          m.to_account_id,
+          (paidThisMonthByCard.get(m.to_account_id) ?? 0) + m.amount,
+        );
+      }
+    }
+    const cardsWithPaid: SummaryCardItem[] = balance.cards.map(card => ({
+      ...card,
+      paidThisMonthCents: paidThisMonthByCard.get(card.accountId) ?? 0,
+    }));
     const expectedIncome = raw.regInputs.incomeSources.reduce((sum, src) => sum + src.amount, 0);
     const rule = buildCompactRule(cycleMovements, raw.distCategories, expectedIncome, balance.savingsNet);
 
@@ -260,7 +308,7 @@ export function useSummaryData(userId: string, refDateProp?: Date): SummaryData 
       pending,
       accounts,
       debts: {
-        cards: balance.cards,
+        cards: cardsWithPaid,
         loans,
         informalDebts,
       },
@@ -296,5 +344,5 @@ export function useSummaryData(userId: string, refDateProp?: Date): SummaryData 
     await reload();
   }, [userId, reload]);
 
-  return { loading, view, register, skip, dismissChecklist };
+  return { loading, fetching, view, register, skip, dismissChecklist };
 }

@@ -106,6 +106,10 @@ export interface IInstallmentLoanRepository {
 export interface IMovementRecurrenceRepository {
   /** Converts legacy `is_recurring` movements without a rule into recurrence rules without creating new occurrences (FR-014, FR-018). */
   adoptLegacySources(userId: UUID): Promise<void>;
+  getAll(userId: UUID): Promise<MovementRecurrence[]>;
+  save(rule: Omit<MovementRecurrence, 'created_at' | 'updated_at'>): Promise<MovementRecurrence>;
+  toggleActive(id: UUID, active: boolean): Promise<void>;
+  delete(id: UUID): Promise<void>;
 }
 
 export interface RegistrationRepositoryInputs {

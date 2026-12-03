@@ -11,7 +11,9 @@ interface Props {
   gamificationEnabled?: boolean;
   currentRoute: string;
   onNavigate: (route: string, options?: NavigateOptions) => void;
+  onPrefetchRoute?: (route: string) => void;
   onNewMovement?: () => void;
+  syncing?: boolean;
   avatarUrl?: string;
   accountName?: string;
   accountEmail?: string;
@@ -31,7 +33,9 @@ export default function Layout({
   children,
   currentRoute,
   onNavigate,
+  onPrefetchRoute,
   onNewMovement,
+  syncing = false,
   avatarUrl,
   accountName,
   accountEmail,
@@ -44,11 +48,18 @@ export default function Layout({
 }: Props) {
   return (
     <div className="min-h-screen bg-background">
+      {syncing && (
+        <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 bg-primary/80 motion-safe:animate-pulse">
+          <span className="sr-only" role="status" aria-live="polite">Sincronizando cambios…</span>
+        </div>
+      )}
       <Navigation
         gamificationEnabled={gamificationEnabled}
         currentRoute={currentRoute}
         onNavigate={onNavigate}
+        onPrefetchRoute={onPrefetchRoute}
         onNewMovement={onNewMovement}
+        syncing={syncing}
         avatarUrl={avatarUrl}
         accountName={accountName}
         accountEmail={accountEmail}

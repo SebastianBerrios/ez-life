@@ -2,9 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { Segmented } from '@/components/ui/segmented';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { ControlSkeleton } from './skeletons';
 import type { Goal, Habit, SavingsGoal, Task } from '../../core/domain/models/types';
 import { useControlData } from '../hooks/useControlData';
 import { useRevealTarget } from '../hooks/useRevealTarget';
@@ -78,13 +78,7 @@ export default function ControlPage({ userId, onOpenQuickRecord, focus, focusNon
   useRevealTarget(focus ? `${focus.kind}-card-${focus.id}` : undefined, focusNonce, !data.loading, onFocusHandled);
 
   if (data.loading) {
-    return (
-      <div className="space-y-4" aria-busy="true" data-testid="control-loading">
-        <Skeleton className="h-44 w-full rounded-card" />
-        <Skeleton className="h-36 w-full rounded-card" />
-        <Skeleton className="h-64 w-full rounded-card" />
-      </div>
-    );
+    return <ControlSkeleton />;
   }
 
   const { view } = data;
@@ -112,6 +106,7 @@ export default function ControlPage({ userId, onOpenQuickRecord, focus, focusNon
 
       <TodayFocusCard
         view={view}
+        isBusy={data.isBusy}
         onCompleteHabit={(id) => void data.completeHabit(id)}
         onCompleteTask={(id) => void data.completeTask(id)}
       />
@@ -134,6 +129,7 @@ export default function ControlPage({ userId, onOpenQuickRecord, focus, focusNon
           <HabitsPanel
             cards={view.habits}
             adherence={view.adherence}
+            isBusy={data.isBusy}
             onComplete={id => void data.completeHabit(id)}
             onNew={() => open('habit', 'habit')}
             onEdit={habit => setEditing({ kind: 'habit', item: habit })}
@@ -146,6 +142,7 @@ export default function ControlPage({ userId, onOpenQuickRecord, focus, focusNon
             windows={view.tasks}
             today={view.today}
             urgentCount={view.load.urgentTasks}
+            isBusy={data.isBusy}
             onAdd={data.addQuickTask}
             onDone={id => void data.completeTask(id)}
             onNew={() => open('habit', 'task')}
@@ -162,6 +159,7 @@ export default function ControlPage({ userId, onOpenQuickRecord, focus, focusNon
             goals={view.goals}
             savingsGoals={view.savingsGoals}
             activeCount={view.load.activeGoals}
+            isBusy={data.isBusy}
             onNew={() => open('goal', 'goal')}
             onIncrement={goal => void data.incrementGoal(goal)}
             onToggleMilestone={(goal, milestoneId, done) => void data.toggleMilestone(goal, milestoneId, done)}

@@ -8,6 +8,7 @@ export const progressTables = ['movements', 'tasks', 'goals', 'habits', 'habit_c
 export function usePersonalProgress(userId: string) {
   const [state, setState] = useState<{ userId: string; items: AchievementProgress[]; visible: boolean; loading: boolean; error: boolean }>({ userId, items: [], visible: false, loading: true, error: false });
   useEffect(() => {
+    if (!userId) return;
     let active = true;
     let generation = 0;
     const load = async () => {
@@ -24,5 +25,6 @@ export function usePersonalProgress(userId: string) {
     const sync = onSyncCompleted(load);
     return () => { active = false; local(); sync(); };
   }, [userId]);
+  if (!userId) return { items: [], visible: false, loading: false, error: false };
   return state.userId === userId ? state : { items: [], visible: false, loading: true, error: false };
 }

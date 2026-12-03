@@ -70,8 +70,8 @@ beforeEach(async () => {
   await db.open();
 });
 
-describe('FinancesScreen — 3-tab minimalist layout (spec 014)', () => {
-  it('shows 3 Segmented tabs without KPI grid or table, switching between Movimientos, Regla 50/30/20, and Préstamos', async () => {
+describe('FinancesScreen — 4-tab layout (spec 014 & spec 021)', () => {
+  it('shows 4 Segmented tabs including Configuración and switches cleanly between them', async () => {
     const user = userEvent.setup();
     render(<FinancesScreen userId={USER} refDate={refDate} onNewMovement={vi.fn()} />);
 
@@ -89,6 +89,15 @@ describe('FinancesScreen — 3-tab minimalist layout (spec 014)', () => {
     await user.click(screen.getByRole('tab', { name: 'Préstamos' }));
     expect(await screen.findByTestId('loans-section')).toBeInTheDocument();
     expect(screen.queryByTestId('rule-section')).toBeNull();
+
+    await user.click(screen.getByRole('tab', { name: 'Configuración' }));
+    expect(await screen.findByTestId('finances-config-section')).toBeInTheDocument();
+    expect(screen.getByTestId('finances-config-accounts')).toBeInTheDocument();
+    expect(screen.getByTestId('finances-config-income')).toBeInTheDocument();
+    expect(screen.getByTestId('finances-config-recurrences')).toBeInTheDocument();
+    expect(screen.getByTestId('finances-config-distribution')).toBeInTheDocument();
+    expect(screen.getByTestId('finances-config-categories')).toBeInTheDocument();
+    expect(screen.getByTestId('finances-config-exchange')).toBeInTheDocument();
 
     await user.click(screen.getByRole('tab', { name: 'Movimientos' }));
     expect(screen.getByTestId('history-panel')).toBeInTheDocument();
@@ -282,5 +291,71 @@ describe('FinancesScreen — movement requested from ⌘K (focus)', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('renders aria-busy skeletons for RuleSection and LoansSection while initial data is loading', async () => {
+    let resolveMovements!: (rows: Awaited<ReturnType<LocalMovementRepository['getAll']>>) => void;
+    const spy = vi.spyOn(LocalMovementRepository.prototype, 'getAll').mockImplementationOnce(
+      () => new Promise(resolve => { resolveMovements = resolve; }),
+    );
+    const user = userEvent.setup();
+    render(<FinancesScreen userId={USER} initialTab="budget" onNewMovement={vi.fn()} />);
+
+    const ruleSection = screen.getByTestId('rule-section');
+    expect(ruleSection).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText(/Aún no configuras tu regla/i)).toBeNull();
+
+    await user.click(screen.getByRole('tab', { name: 'Préstamos' }));
+    const loansSection = screen.getByTestId('loans-section');
+    expect(loansSection).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText(/Aún no tienes préstamos/i)).toBeNull();
+
+    resolveMovements([]);
+    await waitFor(() => expect(screen.getByTestId('loans-section')).not.toHaveAttribute('aria-busy'));
+    spy.mockRestore();
+  });
+
+  it('auto-opens Configuración and reveals the requested account when accountFocus is provided', async () => {
+    const account = await new LocalPaymentAccountRepository().save({
+      id: '', user_id: USER, name: 'BCP Débito', kind: 'debit', opening_balance: 50000,
+    });
+    const onFocusHandled = vi.fn();
+    render(
+      <FinancesScreen
+        userId={USER}
+        onNewMovement={vi.fn()}
+        accountFocus={{ kind: 'account', id: account.id }}
+        focusNonce={1}
+        onFocusHandled={onFocusHandled}
+      />,
+    );
+
+    expect(screen.getByRole('tab', { name: 'Configuración' })).toHaveAttribute('aria-selected', 'true');
+    const row = await screen.findByTestId(`account-${account.id}`);
+    await waitFor(() => expect(row).toHaveAttribute('data-reveal', 'true'));
+    expect(row).toHaveFocus();
+    expect(onFocusHandled).toHaveBeenCalledTimes(1);
+  });
+
+  it('auto-opens Préstamos and reveals the requested credit card when loanFocus is provided', async () => {
+    await new LocalPaymentAccountRepository().save({
+      id: 'card-1', user_id: USER, name: 'Visa', kind: 'credit', opening_balance: -40000, credit_limit: 200000,
+    });
+    const onFocusHandled = vi.fn();
+    render(
+      <FinancesScreen
+        userId={USER}
+        onNewMovement={vi.fn()}
+        loanFocus={{ kind: 'credit-card', id: 'card-1' }}
+        focusNonce={1}
+        onFocusHandled={onFocusHandled}
+      />,
+    );
+
+    expect(screen.getByRole('tab', { name: 'Préstamos' })).toHaveAttribute('aria-selected', 'true');
+    const card = await screen.findByTestId('credit-card-card-1');
+    await waitFor(() => expect(card).toHaveAttribute('data-reveal', 'true'));
+    expect(card).toHaveFocus();
+    expect(onFocusHandled).toHaveBeenCalledTimes(1);
   });
 });

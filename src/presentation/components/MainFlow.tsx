@@ -7,6 +7,7 @@ import type { WizardStepNumber } from './OnboardingWizard';
 import Layout from './Layout';
 import Dashboard from './Dashboard';
 import QuickRecordSheet, { type QuickRecordKind, type QuickRecordSavedKind, type QuickRecordTab } from './QuickRecordSheet';
+import type { TransferInitialValues } from './TransferForm';
 import type { RegistrationPrefill } from '../../core/use-cases/buildRegistrationPrefill';
 import type { FinancesTab } from './FinancesScreen';
 import MobileRouteLinks from './MobileRouteLinks';
@@ -18,27 +19,42 @@ import { Sheet, SheetContent } from '@/components/ui/sheet';
 import { Panel } from '@/components/ui/panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { isAccountFocus, isControlFocus, isMovementFocus, type FocusTarget, type NavigateOptions } from '../../core/use-cases/paletteCommand';
+import {
+  ControlSkeleton,
+  FinancesScreenSkeleton,
+  OnboardingPanelSkeleton,
+  PersonalProgressSkeleton,
+  SettingsSkeleton,
+  SharedSpaceSkeleton,
+} from './skeletons';
+import { isAccountFocus, isControlFocus, isLoanFocus, isMovementFocus, type FocusTarget, type NavigateOptions } from '../../core/use-cases/paletteCommand';
 
-const ScreenFallback = () => (
-  <div className="space-y-4" aria-busy="true">
-    <Skeleton className="h-36 w-full rounded-card" />
-    <Skeleton className="h-44 w-full rounded-card" />
-  </div>
-);
+const loadOnboardingWizard = () => import('./OnboardingWizard');
+const loadFinancesScreen = () => import('./FinancesScreen');
+const loadSharedSpaceScreen = () => import('./SharedSpaceScreen');
+const loadControlPage = () => import('./ControlPage');
+const loadPersonalProgress = () => import('./PersonalProgress');
+const loadSettingsScreen = () => import('./SettingsScreen');
 
-const OnboardingWizard = dynamic(() => import('./OnboardingWizard'), { loading: ScreenFallback });
-const FinancesScreen = dynamic(() => import('./FinancesScreen'), { loading: ScreenFallback });
-const SharedSpaceScreen = dynamic(() => import('./SharedSpaceScreen'), { loading: ScreenFallback });
+const OnboardingWizard = dynamic(loadOnboardingWizard, { loading: OnboardingPanelSkeleton });
+const FinancesScreen = dynamic(loadFinancesScreen, { loading: FinancesScreenSkeleton });
+const SharedSpaceScreen = dynamic(loadSharedSpaceScreen, { loading: SharedSpaceSkeleton });
 const SharedSpaceCreate = dynamic(() => import('./SharedSpaceCreate'));
 const SharedSpaceJoin = dynamic(() => import('./SharedSpaceJoin'));
 const SharedMovementForm = dynamic(() => import('./SharedMovementForm'));
-const ControlPage = dynamic(() => import('./ControlPage'), { loading: ScreenFallback });
-const PersonalProgress = dynamic(() => import('./PersonalProgress'), { loading: ScreenFallback });
-const SettingsScreen = dynamic(() => import('./SettingsScreen'), { loading: ScreenFallback });
+const ControlPage = dynamic(loadControlPage, { loading: ControlSkeleton });
+const PersonalProgress = dynamic(loadPersonalProgress, { loading: PersonalProgressSkeleton });
+const SettingsScreen = dynamic(loadSettingsScreen, { loading: SettingsSkeleton });
 const NotificationHistory = dynamic(() => import('./NotificationHistory'));
 const CommandPalette = dynamic(() => import('./CommandPalette'));
+
+const ROUTE_PREFETCHERS: Record<string, () => Promise<unknown>> = {
+  finances: loadFinancesScreen,
+  'shared-space': loadSharedSpaceScreen,
+  control: loadControlPage,
+  progress: loadPersonalProgress,
+  settings: loadSettingsScreen,
+};
 import { buildSetupChecklist } from '../../core/use-cases/buildSetupChecklist';
 import { useHotkey } from '../hooks/useHotkey';
 import { useGuidedTour } from '../hooks/useGuidedTour';
@@ -93,6 +109,7 @@ export default function MainFlow() {
     tab: QuickRecordTab;
     kind?: QuickRecordKind;
     prefill?: RegistrationPrefill;
+    transferPreset?: TransferInitialValues;
     sharedReceiptPending?: boolean;
   }>({ open: false, tab: 'expense' });
   const [movementsRefreshKey, setMovementsRefreshKey] = useState(0);
@@ -111,9 +128,11 @@ export default function MainFlow() {
   const [focus, setFocus] = useState<{ target: FocusTarget; nonce: number } | null>(null);
   // Card selected via Resumen's "Agregar línea de crédito" -> opens edit sheet in Settings.
   const [editAccountTarget, setEditAccountTarget] = useState<{ id: string; nonce: number } | null>(null);
+  const [signingOut, setSigningOut] = useState(false);
+  const [openingSetup, setOpeningSetup] = useState(false);
 
   // Background Jobs
-  const { syncNow } = useSyncManager();
+  const { syncNow, syncing = false } = useSyncManager() as { syncNow: () => Promise<boolean>; syncing?: boolean };
   const celebration = useNotificationEvaluator(profileId);
   const progress = usePersonalProgress(profileId ?? '');
   useTaskRecurrenceEvaluator(profileId);
@@ -123,6 +142,10 @@ export default function MainFlow() {
 
   const clearFocus = useCallback(() => setFocus(null), []);
   const clearEditAccount = useCallback(() => setEditAccountTarget(null), []);
+  const prefetchRoute = useCallback((route: string) => {
+    const loader = ROUTE_PREFETCHERS[route];
+    if (loader) void loader();
+  }, []);
 
   // ⌘K / Ctrl+K toggles the palette from anywhere inside the app (never over the login or onboarding).
   useHotkey('mod+k', () => setPaletteOpen(open => !open), { enabled: step === 'app', allowInDialog: '[data-command-palette]' });
@@ -220,11 +243,16 @@ export default function MainFlow() {
             <Button
               type="button"
               variant="ghost"
+              loading={signingOut}
               onClick={async () => {
+                if (signingOut) return;
+                setSigningOut(true);
                 try {
                   await getSupabaseBrowserClient().auth.signOut();
                 } catch (error) {
                   console.error(error);
+                } finally {
+                  setSigningOut(false);
                 }
                 forgetLocalAccount();
                 setProfileId(null);
@@ -252,42 +280,52 @@ export default function MainFlow() {
           setProfileId(finalProfileId);
           setStep('app');
         }}
+        onExit={wizardMode === 'settings' ? () => setStep('app') : undefined}
       />
     );
   }
 
   const openQuickRecord = (tab: QuickRecordTab = 'expense', kind?: QuickRecordKind) =>
-    setQuickRecord({ open: true, tab, kind, prefill: undefined });
+    setQuickRecord({ open: true, tab, kind, prefill: undefined, transferPreset: undefined });
+  const openTransfer = (preset?: TransferInitialValues) =>
+    setQuickRecord({ open: true, tab: 'transfer', prefill: undefined, transferPreset: preset });
   const openPendingRegistration = (prefill: RegistrationPrefill) =>
-    setQuickRecord({ open: true, tab: prefill.tab === 'loan' ? 'expense' : prefill.tab, prefill });
+    setQuickRecord({ open: true, tab: prefill.tab === 'loan' ? 'expense' : prefill.tab, prefill, transferPreset: undefined });
   const openEditCreditCard = (accountId: string) => {
     setEditAccountTarget({ id: accountId, nonce: Date.now() });
-    setCurrentRoute('settings');
+    setFinancesTab('config');
+    setCurrentRoute('finances');
   };
   const openCompleteSetup = async (key?: SetupChecklistKey) => {
-    let targetKey: SetupChecklistKey = key ?? 'income';
-    if (!key && profileId) {
-      try {
-        const [regInputs, debts, profile] = await Promise.all([
-          new LocalRegistrationRepository().getInputs(profileId, new Date()),
-          new LocalDebtRepository().getAll(profileId),
-          new LocalProfileRepository().get(profileId),
-        ]);
-        const checklist = buildSetupChecklist({
-          incomeSources: regInputs.incomeSources,
-          accounts: regInputs.accounts,
-          loans: regInputs.loans,
-          debts,
-          profile,
-        });
-        targetKey = checklist.nextPending ?? 'income';
-      } catch (error) {
-        console.error(error);
+    if (openingSetup) return;
+    setOpeningSetup(true);
+    try {
+      let targetKey: SetupChecklistKey = key ?? 'income';
+      if (!key && profileId) {
+        try {
+          const [regInputs, debts, profile] = await Promise.all([
+            new LocalRegistrationRepository().getInputs(profileId, new Date()),
+            new LocalDebtRepository().getAll(profileId),
+            new LocalProfileRepository().get(profileId),
+          ]);
+          const checklist = buildSetupChecklist({
+            incomeSources: regInputs.incomeSources,
+            accounts: regInputs.accounts,
+            loans: regInputs.loans,
+            debts,
+            profile,
+          });
+          targetKey = checklist.nextPending ?? 'income';
+        } catch (error) {
+          console.error(error);
+        }
       }
+      setWizardMode('settings');
+      setWizardStartStep(SETUP_STEP_BY_KEY[targetKey]);
+      setStep('onboarding-wizard');
+    } finally {
+      setOpeningSetup(false);
     }
-    setWizardMode('settings');
-    setWizardStartStep(SETUP_STEP_BY_KEY[targetKey]);
-    setStep('onboarding-wizard');
   };
   const handleReplayTour = () => {
     setCurrentRoute('dashboard');
@@ -332,7 +370,9 @@ export default function MainFlow() {
       gamificationEnabled={progress.visible}
       currentRoute={currentRoute}
       onNavigate={navigate}
+      onPrefetchRoute={prefetchRoute}
       onNewMovement={() => openQuickRecord('expense')}
+      syncing={syncing}
       avatarUrl={avatarUrl}
       accountName={accountName}
       accountEmail={accountEmail}
@@ -361,6 +401,8 @@ export default function MainFlow() {
               onRegisterPending={openPendingRegistration}
               onAddCreditLimit={openEditCreditCard}
               onCompleteSetup={key => void openCompleteSetup(key)}
+              onOpenDebt={target => navigate('finances', { financesTab: 'loans', focus: target })}
+              onTransfer={openTransfer}
             />
             {/* Mobile-only navigation shortcuts (not a Summary section, FR-034). */}
             <MobileRouteLinks onNavigate={navigate} showProgress={progress.visible} />
@@ -378,10 +420,21 @@ export default function MainFlow() {
             refDate={refDate}
             initialTab={financesTab}
             focus={isMovementFocus(focus?.target) ? focus?.target : undefined}
+            loanFocus={isLoanFocus(focus?.target) ? focus?.target : undefined}
+            accountFocus={isAccountFocus(focus?.target) ? focus?.target : undefined}
             focusNonce={focus?.nonce}
             onFocusHandled={clearFocus}
             onNewMovement={() => openQuickRecord('expense')}
+            onTransfer={openTransfer}
+            onPayCreditCard={(card) => openTransfer({
+              toAccountId: card.accountId,
+              amountCents: card.owedCents > 0 ? card.owedCents : undefined,
+              description: `Pago de tarjeta ${card.name}`,
+            })}
             onAddCreditLimit={openEditCreditCard}
+            editAccountId={editAccountTarget?.id}
+            editAccountNonce={editAccountTarget?.nonce}
+            onEditAccountHandled={clearEditAccount}
             movementsRefreshKey={movementsRefreshKey}
           />
         )}
@@ -415,19 +468,11 @@ export default function MainFlow() {
             <MobileRouteLinks onNavigate={navigate} showProgress={progress.visible} />
             <SettingsScreen
               userId={profileId}
-              onEditDistribution={() => { setWizardMode('settings'); setWizardStartStep(5); setStep('onboarding-wizard'); }}
-              onEditCategories={() => { setWizardMode('settings'); setWizardStartStep(6); setStep('onboarding-wizard'); }}
               onCompleteSetup={() => void openCompleteSetup()}
               onReplayTour={handleReplayTour}
               onLogout={resetSession}
               accountName={accountName}
               accountEmail={accountEmail}
-              focus={isAccountFocus(focus?.target) ? focus?.target : undefined}
-              focusNonce={focus?.nonce}
-              onFocusHandled={clearFocus}
-              editAccountId={editAccountTarget?.id}
-              editAccountNonce={editAccountTarget?.nonce}
-              onEditAccountHandled={clearEditAccount}
             />
           </>
         )}
@@ -436,11 +481,16 @@ export default function MainFlow() {
       {profileId && (
         <QuickRecordSheet
           open={quickRecord.open}
-          onOpenChange={open => setQuickRecord(current => ({ ...current, open, ...(open ? {} : { prefill: undefined, sharedReceiptPending: false }) }))}
+          onOpenChange={open => setQuickRecord(current => ({
+            ...current,
+            open,
+            ...(open ? {} : { prefill: undefined, transferPreset: undefined, sharedReceiptPending: false }),
+          }))}
           userId={profileId}
           initialTab={quickRecord.tab}
           initialKind={quickRecord.kind}
           prefill={quickRecord.prefill}
+          transferPreset={quickRecord.transferPreset}
           sharedReceiptPending={quickRecord.sharedReceiptPending}
           onSaved={handleQuickRecordSaved}
         />

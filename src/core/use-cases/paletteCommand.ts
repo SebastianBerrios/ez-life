@@ -6,12 +6,15 @@ export type PaletteQuickRecordKind = 'habit' | 'task' | 'goal' | 'savings-goal';
 export interface MovementFocus { kind: 'movement'; id: string; date?: Date }
 export interface ControlFocus { kind: 'habit' | 'task' | 'goal' | 'savings-goal'; id: string }
 export interface AccountFocus { kind: 'account'; id: string }
+export interface LoanFocus { kind: 'credit-card' | 'installment-loan' | 'debt'; id: string }
 
 /** Item the destination screen should reveal after a navigation. */
-export type FocusTarget = MovementFocus | ControlFocus | AccountFocus;
+export type FocusTarget = MovementFocus | ControlFocus | AccountFocus | LoanFocus;
 
 export const isMovementFocus = (target: FocusTarget | undefined): target is MovementFocus => target?.kind === 'movement';
 export const isAccountFocus = (target: FocusTarget | undefined): target is AccountFocus => target?.kind === 'account';
+export const isLoanFocus = (target: FocusTarget | undefined): target is LoanFocus =>
+  target?.kind === 'credit-card' || target?.kind === 'installment-loan' || target?.kind === 'debt';
 export const isControlFocus = (target: FocusTarget | undefined): target is ControlFocus =>
   target?.kind === 'habit' || target?.kind === 'task' || target?.kind === 'goal' || target?.kind === 'savings-goal';
 
@@ -47,7 +50,7 @@ export function paletteCommand(entry: PaletteEntry): PaletteCommand {
     case 'movement':
       return { type: 'navigate', route: 'finances', options: { financesTab: 'movements', focus: { kind: 'movement', id: payload.id, date: payload.date } } };
     case 'account':
-      return { type: 'navigate', route: 'settings', options: { focus: { kind: 'account', id: payload.id } } };
+      return { type: 'navigate', route: 'finances', options: { financesTab: 'config', focus: { kind: 'account', id: payload.id } } };
     default:
       return { type: 'navigate', route: 'control', options: { focus: { kind: payload.type, id: payload.id } } };
   }

@@ -13,6 +13,7 @@ import type { PaletteEntry, PaletteKind } from '../../core/use-cases/buildPalett
 import { paletteCommand, type NavigateOptions, type PaletteQuickRecordKind, type PaletteQuickRecordTab } from '../../core/use-cases/paletteCommand';
 import { flattenPalette, searchPalette } from '../../core/use-cases/searchPalette';
 import { usePaletteData } from '../hooks/usePaletteData';
+import { ListRowsSkeleton } from './skeletons';
 import { navItems } from './BottomNav';
 
 interface Props {
@@ -67,7 +68,7 @@ interface BodyProps extends Omit<Props, 'open'> {
 
 function PaletteBody({ onOpenChange, userId, gamificationVisible = true, onNavigate, onOpenQuickRecord, inputRef, activated }: BodyProps) {
   const { theme, setTheme } = useTheme();
-  const { index } = usePaletteData(userId, gamificationVisible);
+  const { index, loading } = usePaletteData(userId, gamificationVisible);
   const [query, setQuery] = useState('');
   const [active, setActive] = useState(0);
   const baseId = useId();
@@ -160,7 +161,11 @@ function PaletteBody({ onOpenChange, userId, gamificationVisible = true, onNavig
       <p role="status" aria-live="polite" className="sr-only">{resultsAnnouncement(flat.length)}</p>
 
       <div id={listboxId} role="listbox" aria-label="Resultados" className="max-h-[min(60dvh,26rem)] overflow-y-auto overscroll-contain p-2">
-        {flat.length === 0 && (
+        {loading && flat.length === 0 ? (
+          <div aria-busy="true" className="p-2">
+            <ListRowsSkeleton rows={4} compact />
+          </div>
+        ) : flat.length === 0 && (
           <p className="px-3 py-8 text-center text-body-md text-muted-foreground">
             {query.trim() ? `Sin resultados para «${query.trim()}».` : 'Todavía no hay nada que buscar.'}
           </p>

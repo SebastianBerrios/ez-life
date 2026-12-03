@@ -358,7 +358,7 @@ export interface PendingRegistration {
   refId: string;
   title: string;
   amount: number; // céntimos (sugerido para tarjeta)
-  day: number; // día efectivo del mes (con recorte a fin de mes)
+  day?: number; // día efectivo del mes (con recorte a fin de mes), opcional para ingresos sin día fijo
   overdue: boolean; // día efectivo < hoy
 }
 

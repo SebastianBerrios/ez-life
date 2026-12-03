@@ -63,12 +63,12 @@ describe('PaymentAccountSettings', () => {
     expect(screen.queryByRole('button', { name: /eliminar/i })).not.toBeInTheDocument();
   });
 
-  it('creates an account with its opening balance in integer cents', async () => {
+  it('creates an account with its opening balance in integer cents (Saldo inicial always visible)', async () => {
     const user = userEvent.setup();
     render(<PaymentAccountSettings userId="A" />);
     await user.click(await screen.findByRole('button', { name: 'Nueva cuenta' }));
+    expect(screen.getByLabelText('Saldo inicial')).toBeVisible();
     await user.type(screen.getByLabelText('Nombre de la cuenta'), 'Interbank');
-    await user.click(screen.getByRole('button', { name: /Más opciones/i }));
     await user.type(screen.getByLabelText('Saldo inicial'), '1,250.75');
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
     await waitFor(() => expect(repos.save).toHaveBeenCalledWith(expect.objectContaining({
@@ -84,7 +84,6 @@ describe('PaymentAccountSettings', () => {
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
     expect(await screen.findByText('El nombre de la cuenta es obligatorio.')).toBeInTheDocument();
     await user.type(screen.getByLabelText('Nombre de la cuenta'), 'X');
-    await user.click(screen.getByRole('button', { name: /Más opciones/i }));
     await user.type(screen.getByLabelText('Saldo inicial'), '1.234');
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
     expect(await screen.findByText(/hasta dos decimales/)).toBeInTheDocument();
@@ -96,7 +95,6 @@ describe('PaymentAccountSettings', () => {
     render(<PaymentAccountSettings userId="A" />);
     await user.click(await screen.findByRole('button', { name: 'Nueva cuenta' }));
     await user.type(screen.getByLabelText('Nombre de la cuenta'), 'Visa');
-    await user.click(screen.getByRole('button', { name: /Más opciones/i }));
     await user.type(screen.getByLabelText('Saldo inicial'), '-300');
     await user.click(screen.getByRole('button', { name: 'Crear cuenta' }));
     expect(await screen.findByText(/Solo una cuenta de crédito/)).toBeInTheDocument();
@@ -166,7 +164,8 @@ describe('PaymentAccountSettings', () => {
     ];
     render(<PaymentAccountSettings userId="A" editAccountId="legacy-cc" editNonce={1} onEditHandled={onEditHandled} />);
     expect(await screen.findByLabelText('Nombre de la cuenta')).toHaveValue('Visa Antigua');
-    expect(screen.getByRole('button', { name: /Más opciones · 1 activa/i })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByLabelText('Saldo inicial')).toHaveValue('-800.00');
+    expect(screen.getByRole('button', { name: /Más opciones/i })).toHaveAttribute('aria-expanded', 'false');
     expect(onEditHandled).toHaveBeenCalledTimes(1);
   });
 
@@ -176,9 +175,7 @@ describe('PaymentAccountSettings', () => {
     await user.click(await screen.findByRole('button', { name: 'Editar BCP' }));
     const name = screen.getByLabelText('Nombre de la cuenta');
     expect(name).toHaveValue('BCP');
-    const moreBtn = screen.getByRole('button', { name: /Más opciones · 1 activa/i });
-    expect(moreBtn).toHaveAttribute('aria-expanded', 'false');
-    await user.click(moreBtn);
+    expect(screen.queryByRole('button', { name: /Más opciones/i })).not.toBeInTheDocument();
     const balance = screen.getByLabelText('Saldo inicial');
     expect(balance).toHaveValue('100.00');
     await user.clear(name);

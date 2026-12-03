@@ -4,6 +4,12 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ArrowDownUp, CalendarDays, CheckCircle2, Loader2, PencilLine, Wallet } from 'lucide-react';
 import { LocalMovementRepository } from '../../infrastructure/repositories/local/LocalMovementRepository';
 import { LocalPaymentAccountRepository } from '../../infrastructure/repositories/local/LocalPaymentAccountRepository';
+import { LocalProfileRepository } from '../../infrastructure/repositories/local/LocalProfileRepository';
+import {
+  convertUsdCentsToPenCents,
+  DEFAULT_USD_PEN_RATE_MILLI,
+  normalizeCurrency,
+} from '../../core/use-cases/convertMoneyCents';
 import { parseMoney } from '../../core/use-cases/parseMoney';
 import { centsToAmountInput } from '../../core/use-cases/addQuickAmount';
 import { calendarKey, combineDateAndTime, parseCalendarDate, timeKey } from '../../core/use-cases/calendar';
@@ -20,10 +26,19 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Segmented } from '@/components/ui/segmented';
 import { Skeleton } from '@/components/ui/skeleton';
 import AmountHero from './AmountHero';
 import PaymentAccountForm from './PaymentAccountForm';
 import { AccountChips, DateTimeRow, FieldLabel } from './quickRecordUi';
+
+type TransferMode = 'transfer' | 'cash_withdrawal' | 'pay_card';
+
+const MODE_LABELS: Record<TransferMode, string> = {
+  transfer: 'Transferencia',
+  cash_withdrawal: 'Retiro en efectivo',
+  pay_card: 'Pago de tarjeta',
+};
 
 export interface TransferInitialValues {
   amountCents?: number;
@@ -41,7 +56,9 @@ interface Props {
 
 export default function TransferForm({ userId, onComplete, autoFocusAmount = false, initialValues }: Props) {
   const [accounts, setAccounts] = useState<PaymentAccount[] | null>(null);
+  const [rateMilli, setRateMilli] = useState(DEFAULT_USD_PEN_RATE_MILLI);
   const [pair, setPair] = useState<TransferPair | null>(null);
+  const [mode, setMode] = useState<TransferMode>('transfer');
   const [creatingAccount, setCreatingAccount] = useState(false);
   const [amount, setAmount] = useState(
     initialValues?.amountCents !== undefined ? centsToAmountInput(initialValues.amountCents) : ''
@@ -62,10 +79,21 @@ export default function TransferForm({ userId, onComplete, autoFocusAmount = fal
   const toLabelId = useId();
 
   const loadAccounts = useCallback(async () => {
-    const loaded = await new LocalPaymentAccountRepository().getAll(userId);
+    const [loaded, profile] = await Promise.all([
+      new LocalPaymentAccountRepository().getAll(userId),
+      new LocalProfileRepository().get(userId).catch(() => undefined),
+    ]);
     setAccounts(loaded);
+    if (profile?.usd_pen_rate_milli) {
+      setRateMilli(profile.usd_pen_rate_milli);
+    }
+    const usable = usableAccounts(loaded);
+    if (initialValues?.toAccountId) {
+      const dest = usable.find(a => a.id === initialValues.toAccountId);
+      if (dest?.kind === 'credit') setMode('pay_card');
+      else if (dest?.kind === 'cash') setMode('cash_withdrawal');
+    }
     setPair(current => {
-      const usable = usableAccounts(loaded);
       const stillValid = current && usable.some(a => a.id === current.fromId) && usable.some(a => a.id === current.toId);
       if (stillValid) return current;
 
@@ -123,6 +151,43 @@ export default function TransferForm({ userId, onComplete, autoFocusAmount = fal
   }
 
   const choices = usableAccounts(accounts);
+  const cashAccount = choices.find(a => a.kind === 'cash');
+  const creditAccount = choices.find(a => a.kind === 'credit');
+  const nonCashAccount = choices.find(a => a.kind !== 'cash' && a.kind !== 'credit') ?? choices.find(a => a.kind !== 'cash');
+  const nonCreditAccount = choices.find(a => a.kind !== 'credit');
+  const sourceCurrency = normalizeCurrency(choices.find(a => a.id === pair.fromId)?.currency);
+
+  const modeOptions: Array<{ value: TransferMode; label: string }> = [
+    { value: 'transfer', label: 'Entre cuentas' },
+    ...(cashAccount && nonCashAccount ? [{ value: 'cash_withdrawal' as const, label: 'Retirar efectivo' }] : []),
+    ...(creditAccount && nonCreditAccount ? [{ value: 'pay_card' as const, label: 'Pagar tarjeta' }] : []),
+  ];
+
+  const switchMode = (next: TransferMode) => {
+    setMode(next);
+    setNotice(null);
+    setFormError(null);
+    if (next === 'cash_withdrawal' && cashAccount) {
+      const fromId = pair.fromId !== cashAccount.id ? pair.fromId : (nonCashAccount?.id ?? pair.fromId);
+      if (fromId !== cashAccount.id) {
+        setPair({ fromId, toId: cashAccount.id });
+      }
+      if (!description.trim() || description === MODE_LABELS.pay_card) {
+        setDescription('Retiro en efectivo');
+      }
+    } else if (next === 'pay_card' && creditAccount) {
+      const fromId = pair.fromId !== creditAccount.id ? pair.fromId : (nonCreditAccount?.id ?? pair.fromId);
+      if (fromId !== creditAccount.id) {
+        setPair({ fromId, toId: creditAccount.id });
+      }
+      if (!description.trim() || description === MODE_LABELS.cash_withdrawal) {
+        setDescription('Pago de tarjeta');
+      }
+    } else if (description === MODE_LABELS.cash_withdrawal || description === MODE_LABELS.pay_card) {
+      setDescription('');
+    }
+  };
+
   const activeAdvancedCount = countActiveFields([
     description.trim().length > 0,
     date !== initialDateRef.current || time !== initialTimeRef.current,
@@ -175,6 +240,13 @@ export default function TransferForm({ userId, onComplete, autoFocusAmount = fal
     submitting.current = true;
     setIsSubmitting(true);
     try {
+      const currencyFields = sourceCurrency === 'USD'
+        ? {
+            currency: 'USD' as const,
+            exchange_rate_milli: rateMilli,
+            base_amount_cents: convertUsdCentsToPenCents(amountInCents, rateMilli),
+          }
+        : {};
       await new LocalMovementRepository().save({
         id: '',
         user_id: userId,
@@ -185,6 +257,7 @@ export default function TransferForm({ userId, onComplete, autoFocusAmount = fal
         date: when,
         description,
         is_recurring: false,
+        ...currencyFields,
       });
       onComplete();
     } catch (err) {
@@ -199,14 +272,27 @@ export default function TransferForm({ userId, onComplete, autoFocusAmount = fal
     <form onSubmit={handleSubmit} data-testid="transfer-form" className="space-y-4">
       <AmountHero
         value={amount}
+        currency={sourceCurrency}
         autoFocus={autoFocusAmount}
-        badge={<Badge>Transferencia</Badge>}
+        badge={<Badge>{MODE_LABELS[mode]}</Badge>}
         error={amountError}
         onChange={value => {
           setAmount(value);
           if (amountError) setAmountError(null);
         }}
       />
+
+      {modeOptions.length > 1 && (
+        <Segmented
+          ariaLabel="Tipo de transferencia"
+          size="sm"
+          fullWidth
+          value={mode}
+          onValueChange={value => switchMode(value as TransferMode)}
+          options={modeOptions}
+          className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        />
+      )}
 
       <div className="space-y-4 rounded-2xl bg-card p-4 shadow-card">
         <div>

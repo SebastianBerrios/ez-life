@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { ListChecks, Plus, Repeat } from 'lucide-react';
+import { ListChecks, Loader2, Plus, Repeat } from 'lucide-react';
 import { Panel, PanelBody } from '@/components/ui/panel';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,7 @@ interface Props {
   windows: TaskWindows;
   today: Date;
   urgentCount: number;
+  isBusy?: (key: string) => boolean;
   onAdd: (title: string) => Promise<QuickTaskResult>;
   onDone: (taskId: string) => void;
   onNew: () => void;
@@ -50,11 +51,12 @@ function isRecurring(task: Task): boolean {
 function TaskRow({
   item,
   today,
+  isBusy,
   onDone,
   onEdit,
   onDelete,
   onStopRecurrence,
-}: { item: TaskWindowItem; today: Date } & Pick<Props, 'onDone' | 'onEdit' | 'onDelete' | 'onStopRecurrence'>) {
+}: { item: TaskWindowItem; today: Date; isBusy?: (key: string) => boolean } & Pick<Props, 'onDone' | 'onEdit' | 'onDelete' | 'onStopRecurrence'>) {
   const { task } = item;
   const priority = task.priority ?? 'medium';
   const done = task.status === 'done';
@@ -66,7 +68,7 @@ function TaskRow({
       data-priority={priority}
     >
       <div className="flex items-start gap-3">
-        <CheckButton done={done} label={`Marcar "${task.title}" como hecha`} onToggle={() => onDone(task.id)} />
+        <CheckButton done={done} loading={isBusy?.(`task:${task.id}`)} label={`Marcar "${task.title}" como hecha`} onToggle={() => onDone(task.id)} />
         <div className="min-w-0 flex-1 space-y-1.5 pt-0.5">
           <div className="flex flex-wrap items-center gap-1.5">
             <Badge variant={PRIORITY_BADGE[priority]}>{PRIORITY_LABEL[priority]}</Badge>
@@ -94,7 +96,7 @@ function TaskRow({
 }
 
 /** "Dashboard de tareas": Para hoy / Esta semana / Hechas, with a quick-add field. */
-export default function TasksPanel({ windows, today, urgentCount, onAdd, onDone, onNew, onEdit, onDelete, onStopRecurrence, revealTaskId, revealNonce }: Props) {
+export default function TasksPanel({ windows, today, urgentCount, isBusy, onAdd, onDone, onNew, onEdit, onDelete, onStopRecurrence, revealTaskId, revealNonce }: Props) {
   const desktop = useIsDesktop();
   const [tab, setTab] = useState<TaskTab>('today');
   const [title, setTitle] = useState('');
@@ -148,7 +150,7 @@ export default function TasksPanel({ windows, today, urgentCount, onAdd, onDone,
   };
 
   const rows = (items: TaskWindowItem[]) => items.map(item => (
-    <TaskRow key={item.task.id} item={item} today={today} onDone={onDone} onEdit={onEdit} onDelete={onDelete} onStopRecurrence={onStopRecurrence} />
+    <TaskRow key={item.task.id} item={item} today={today} isBusy={isBusy} onDone={onDone} onEdit={onEdit} onDelete={onDelete} onStopRecurrence={onStopRecurrence} />
   ));
 
   return (
@@ -229,18 +231,22 @@ export default function TasksPanel({ windows, today, urgentCount, onAdd, onDone,
 
         <form onSubmit={submit} className="mt-1">
           <div className="flex min-h-11 items-center gap-2 rounded-lg border border-input bg-card pl-3 pr-2 focus-within:border-primary focus-within:shadow-focus">
-            <Plus className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            {adding
+              ? <Loader2 className="size-4 shrink-0 animate-spin text-primary" aria-hidden="true" />
+              : <Plus className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />}
             <input
               ref={inputRef}
               type="text"
               aria-label="Añadir tarea rápida"
+              aria-busy={adding || undefined}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? 'quick-task-error' : undefined}
               placeholder="Añadir tarea rápida…"
               maxLength={QUICK_TASK_MAX_LENGTH}
+              disabled={adding}
               value={title}
               onChange={event => { setTitle(event.target.value); if (error) setError(null); }}
-              className="h-10 min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground md:text-sm"
+              className="h-10 min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground disabled:opacity-50 md:text-sm"
             />
             <Kbd className="hidden md:inline-flex" aria-hidden="true">Enter ↵</Kbd>
           </div>

@@ -4,6 +4,8 @@ import { Award, Check, ChevronRight } from 'lucide-react';
 import type { AchievementId } from '../../core/use-cases/evaluateAchievements';
 import { usePersonalProgress } from '../hooks/usePersonalProgress';
 import { Panel } from '@/components/ui/panel';
+import { Skeleton } from '@/components/ui/skeleton';
+import { PersonalProgressSkeleton } from './skeletons';
 import { cn } from '@/lib/utils';
 
 export const achievementCopy: Record<AchievementId, { title: string; description: string; unit: string }> = {
@@ -17,7 +19,7 @@ export const achievementCopy: Record<AchievementId, { title: string; description
 
 export default function PersonalProgress({ userId, compact = false, onOpen }: { userId: string; compact?: boolean; onOpen?: () => void }) {
   const { items, visible, loading, error } = usePersonalProgress(userId);
-  if (loading) return compact ? null : <p role="status" className="text-body-md text-muted-foreground">Cargando tu progreso…</p>;
+  if (loading) return compact ? <Skeleton className="h-16 w-full rounded-card" aria-busy="true" /> : <PersonalProgressSkeleton />;
   if (error) return compact ? null : <p role="alert" className="text-body-md text-destructive">No pudimos cargar tu progreso. Vuelve a abrir esta sección.</p>;
   if (!visible) return compact ? null : <p className="text-body-md text-muted-foreground">Tu progreso está oculto. Puedes mostrarlo desde Ajustes; tus datos se conservan.</p>;
   const earned = items.filter(item => item.earned).length;

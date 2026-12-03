@@ -28,7 +28,28 @@ export function observeAccountSession(syncNow: () => Promise<boolean | void>, li
     const version = ++generation;
     if (!account) { if (!disposed) listener({ account: null, startStep: 1, completed: false, syncError: false }); return; }
     if (remote) rememberLocalAccount(account);
+    const onboardingRepo = new LocalOnboardingRepository();
+    const localProgress = await onboardingRepo.progress(account.id);
+    if (disposed || version !== generation || getLocalAccount()?.id !== account.id) return;
+
+    if (localProgress === 6) {
+      listener({ account, startStep: 6, completed: true, syncError: false });
+      if (remote && navigator.onLine) {
+        void (async () => {
+          try {
+            const { error } = await supabase.rpc('enroll_self');
+            if (error) console.error('enroll_self failed:', error);
+            await syncNow();
+          } catch (error) {
+            console.error('Background sync failed:', error);
+          }
+        })();
+      }
+      return;
+    }
+
     let syncFailed = false;
+    let synced: boolean | void = undefined;
     if (remote && navigator.onLine) {
       try {
         const { error } = await supabase.rpc('enroll_self');
@@ -36,14 +57,14 @@ export function observeAccountSession(syncNow: () => Promise<boolean | void>, li
           console.error('enroll_self failed:', error);
           syncFailed = true;
         }
-        const synced = await syncNow();
+        synced = await syncNow();
         if (synced === false) syncFailed = true;
       } catch (error) {
         console.error('Initial sync failed:', error);
         syncFailed = true;
       }
     }
-    const progress = await new LocalOnboardingRepository().progress(account.id);
+    const progress = synced === true ? await onboardingRepo.progress(account.id) : localProgress;
     if (disposed || version !== generation || getLocalAccount()?.id !== account.id) return;
     if (syncFailed && progress === 0) {
       listener({ account, startStep: 1, completed: false, syncError: true });

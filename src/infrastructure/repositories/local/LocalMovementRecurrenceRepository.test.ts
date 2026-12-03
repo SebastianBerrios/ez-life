@@ -120,4 +120,39 @@ describe('LocalMovementRecurrenceRepository', () => {
       recurrence_month: '2026-10',
     });
   });
+
+  it('supports getAll, save, toggleActive and soft delete for monthly recurrences', async () => {
+    const repo = new LocalMovementRecurrenceRepository();
+    const userId = 'u-crud';
+
+    const created = await repo.save({
+      id: '',
+      user_id: userId,
+      type: 'EXPENSE',
+      amount: 15000,
+      date: new Date(2026, 10, 10, 12, 0),
+      description: 'Internet',
+      is_recurring: true,
+      active: true,
+      day_of_month: 10,
+      activated_month: '2026-11',
+    });
+
+    expect(created.id).toBeTruthy();
+    expect(await repo.getAll(userId)).toHaveLength(1);
+
+    const updated = await repo.save({
+      ...created,
+      amount: 16500,
+      day_of_month: 12,
+    });
+    expect(updated.amount).toBe(16500);
+    expect(updated.day_of_month).toBe(12);
+
+    await repo.toggleActive(created.id, false);
+    expect((await repo.getAll(userId))[0].active).toBe(false);
+
+    await repo.delete(created.id);
+    expect(await repo.getAll(userId)).toHaveLength(0);
+  });
 });

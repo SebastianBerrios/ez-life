@@ -17,6 +17,7 @@ const summaryState = vi.hoisted(() => ({
 vi.mock('../hooks/useSummaryData', () => ({
   useSummaryData: () => ({
     loading: summaryState.loading,
+    fetching: false,
     view: summaryState.view!,
     register: summaryState.register,
     skip: summaryState.skip,
@@ -63,7 +64,7 @@ function makeView(overrides: Partial<SummaryView> = {}): SummaryView {
     ],
     debts: {
       cards: [
-        { accountId: 'c1', name: 'BBVA', owed: 80000, previousDebt: 0, creditLimit: 500000, paymentDay: 15 },
+        { accountId: 'c1', name: 'BBVA', owed: 80000, previousDebt: 0, creditLimit: 500000, paymentDay: 15, paidThisMonthCents: 20000 },
       ],
       loans: [
         {
@@ -72,6 +73,9 @@ function makeView(overrides: Partial<SummaryView> = {}): SummaryView {
           remainingBalanceCents: 250000,
           nextInstallment: { number: 3, total: 12, amountCents: 25000, remaining: 10 },
           paymentDay: 20,
+          installmentCount: 12,
+          paidInstallments: 2,
+          paidAmountCents: 50000,
         },
       ],
       informalDebts: [],
@@ -217,12 +221,27 @@ describe('Dashboard — Resumen minimalista (spec 013 US4, T070)', () => {
     summaryState.register.mockReturnValue(prefill);
     summaryState.view = makeView({
       debts: {
-        cards: [{ accountId: 'legacy-cc', name: 'Visa', owed: 40000, previousDebt: 40000, creditLimit: undefined }],
-        loans: [],
-        informalDebts: [],
+        cards: [{ accountId: 'legacy-cc', name: 'Visa', owed: 40000, previousDebt: 40000, creditLimit: undefined, paidThisMonthCents: 10000 }],
+        loans: [
+          {
+            id: 'l1',
+            name: 'Interbank',
+            remainingBalanceCents: 250000,
+            nextInstallment: { number: 3, total: 12, amountCents: 25000, remaining: 10 },
+            paymentDay: 20,
+            installmentCount: 12,
+            paidInstallments: 2,
+            paidAmountCents: 50000,
+          },
+        ],
+        informalDebts: [
+          { id: 'd1', name: 'Carlos', remainingBalanceCents: 10000, totalAmountCents: 30000, paidAmountCents: 20000 },
+        ],
       },
     });
 
+    const onOpenDebt = vi.fn();
+    const onTransfer = vi.fn();
     render(
       <Dashboard
         userId="u1"
@@ -230,8 +249,26 @@ describe('Dashboard — Resumen minimalista (spec 013 US4, T070)', () => {
         onRegisterPending={onRegisterPending}
         onAddCreditLimit={onAddCreditLimit}
         onCompleteSetup={onCompleteSetup}
+        onOpenDebt={onOpenDebt}
+        onTransfer={onTransfer}
       />,
     );
+
+    expect(screen.getByText(/Pagado este mes: S\/ 100\.00/)).toBeInTheDocument();
+    expect(screen.getByText(/Pagado S\/ 500\.00 · 2 de 12 cuotas/)).toBeInTheDocument();
+    expect(screen.getByText(/Pagado S\/ 200\.00 de S\/ 300\.00/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Transferir' }));
+    expect(onTransfer).toHaveBeenCalledTimes(1);
+
+    await user.click(screen.getByRole('button', { name: 'Operar tarjeta Visa' }));
+    expect(onOpenDebt).toHaveBeenCalledWith({ kind: 'credit-card', id: 'legacy-cc' });
+
+    await user.click(screen.getByRole('button', { name: 'Operar préstamo Interbank' }));
+    expect(onOpenDebt).toHaveBeenCalledWith({ kind: 'installment-loan', id: 'l1' });
+
+    await user.click(screen.getByRole('button', { name: 'Operar deuda con Carlos' }));
+    expect(onOpenDebt).toHaveBeenCalledWith({ kind: 'debt', id: 'd1' });
 
     await user.click(screen.getByTestId('setup-checklist-item-cards'));
     expect(onCompleteSetup).toHaveBeenCalledWith('cards');

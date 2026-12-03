@@ -51,26 +51,31 @@ const GUARANTEES = [
 export default function LoginScreen() {
   const isOnline = useOnlineStatus();
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [submittingProvider, setSubmittingProvider] = useState<'google' | 'github' | null>(null);
 
   const handleLogin = async (provider: 'google' | 'github') => {
+    if (submittingProvider) return;
     if (!isOnline) {
       setErrorMessage('Se requiere conexión a internet para iniciar sesión por primera vez.');
       return;
     }
 
     setErrorMessage(null);
+    setSubmittingProvider(provider);
     try {
       const supabase = getSupabaseBrowserClient();
       const redirectTo = `${window.location.origin}/app`;
-      const { error } = await supabase.auth.signInWithOAuth({
+      const result = await supabase.auth.signInWithOAuth({
         provider,
         options: { redirectTo },
       });
-      if (error) {
-        setErrorMessage(error.message);
+      if (result?.error) {
+        setErrorMessage(result.error.message);
+        setSubmittingProvider(null);
       }
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : 'No se pudo iniciar sesión. Intenta de nuevo.');
+      setSubmittingProvider(null);
     }
   };
 
@@ -165,13 +170,29 @@ export default function LoginScreen() {
           <Panel aria-label="Iniciar sesión" className="gap-3 p-6">
             <p className="text-center text-xs font-medium text-muted-foreground">Continuar con</p>
 
-            <Button type="button" variant="outline" size="lg" onClick={() => handleLogin('google')} className="w-full gap-3 text-base">
-              <GoogleIcon />
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              loading={submittingProvider === 'google'}
+              disabled={submittingProvider !== null}
+              onClick={() => handleLogin('google')}
+              className="w-full gap-3 text-base"
+            >
+              {submittingProvider !== 'google' && <GoogleIcon />}
               Google
             </Button>
 
-            <Button type="button" variant="outline" size="lg" onClick={() => handleLogin('github')} className="w-full gap-3 text-base">
-              <GitHubIcon />
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              loading={submittingProvider === 'github'}
+              disabled={submittingProvider !== null}
+              onClick={() => handleLogin('github')}
+              className="w-full gap-3 text-base"
+            >
+              {submittingProvider !== 'github' && <GitHubIcon />}
               GitHub
             </Button>
 

@@ -55,21 +55,22 @@ export default function MovementToolbar({ selection, onChange, counts, categorie
     <div className={cn('flex min-w-0 flex-col gap-3', className)}>
       {showSearch && <SearchField selection={selection} onChange={onChange} />}
       {showFilters && (
-        <div className="flex min-w-0 flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+        <div className="flex min-w-0 flex-col gap-2.5">
           <Segmented
             ariaLabel="Filtrar movimientos"
             size={desktop ? 'sm' : 'md'}
+            fullWidth={desktop}
             value={selection.filter}
             onValueChange={value => onChange({ ...selection, filter: value as MovementFilter })}
             options={FILTER_LABELS.map(option => ({ ...option, count: counts[option.value] }))}
-            className="[scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="w-full [&>button]:px-2.5 [&>button]:text-xs sm:[&>button]:text-body-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           />
           <div className="flex min-w-0 items-center gap-2">
             <Select
               value={selection.categoryId}
               onValueChange={value => onChange({ ...selection, categoryId: value ?? ALL_CATEGORIES })}
             >
-              <SelectTrigger aria-label="Filtrar por categoría" className="min-w-0 flex-1 md:w-56 md:flex-none">
+              <SelectTrigger aria-label="Filtrar por categoría" className="min-w-0 flex-1">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

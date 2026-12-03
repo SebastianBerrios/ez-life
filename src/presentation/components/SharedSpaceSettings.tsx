@@ -68,7 +68,7 @@ export default function SharedSpaceSettings({ space, onChanged, onLeft }: Props)
                 : 'Cualquiera puede editar o borrar cualquier movimiento'}
             </p>
           </div>
-          <Button size="sm" variant="outline" onClick={handleToggleMode} disabled={isSubmitting}>
+          <Button size="sm" variant="outline" loading={isSubmitting} onClick={handleToggleMode} disabled={isSubmitting}>
             Cambiar a {space.permission_mode === 'strict' ? 'abierto' : 'estricto'}
           </Button>
         </div>

@@ -10,6 +10,7 @@ import { CheckButton } from './controlUi';
 
 interface Props {
   view: ControlView;
+  isBusy?: (key: string) => boolean;
   onCompleteHabit: (habitId: string) => void;
   onCompleteTask: (taskId: string) => void;
 }
@@ -18,7 +19,7 @@ interface Props {
  * "Foco de Hoy": surfaces today's scheduled habits and overdue/today tasks at the top of Control
  * without collapsing domain entities (Principle XIII — habits and tasks keep separate lists & actions).
  */
-export default function TodayFocusCard({ view, onCompleteHabit, onCompleteTask }: Props) {
+export default function TodayFocusCard({ view, isBusy, onCompleteHabit, onCompleteTask }: Props) {
   const todayHabits = view.habits.filter((h) => h.scheduledToday);
   const todayTasks = view.tasks.today;
   const pendingHabits = todayHabits.filter((h) => !h.doneToday);
@@ -60,6 +61,7 @@ export default function TodayFocusCard({ view, onCompleteHabit, onCompleteTask }
                   >
                     <CheckButton
                       done={card.doneToday}
+                      loading={isBusy?.(`habit:${card.habit.id}`)}
                       label={`Completar hábito "${card.habit.name}"`}
                       onToggle={() => onCompleteHabit(card.habit.id)}
                     />
@@ -90,6 +92,7 @@ export default function TodayFocusCard({ view, onCompleteHabit, onCompleteTask }
                     >
                       <CheckButton
                         done={done}
+                        loading={isBusy?.(`task:${item.task.id}`)}
                         label={`Completar tarea "${item.task.title}"`}
                         onToggle={() => onCompleteTask(item.task.id)}
                       />

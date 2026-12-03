@@ -1,6 +1,7 @@
 import * as React from "react"
 import { Button as ButtonPrimitive } from "@base-ui/react/button"
 import { cva, type VariantProps } from "class-variance-authority"
+import { Loader2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 const buttonVariants = cva(
@@ -44,15 +45,20 @@ const buttonVariants = cva(
 // buttons); React 18 function components cannot receive refs otherwise.
 const Button = React.forwardRef<
   HTMLButtonElement,
-  ButtonPrimitive.Props & VariantProps<typeof buttonVariants>
->(function Button({ className, variant = "default", size = "default", ...props }, ref) {
+  ButtonPrimitive.Props & VariantProps<typeof buttonVariants> & { loading?: boolean }
+>(function Button({ className, variant = "default", size = "default", loading = false, disabled, children, ...props }, ref) {
   return (
     <ButtonPrimitive
       ref={ref}
       data-slot="button"
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
-    />
+    >
+      {loading && <Loader2 className="animate-spin" aria-hidden="true" />}
+      {children}
+    </ButtonPrimitive>
   )
 })
 

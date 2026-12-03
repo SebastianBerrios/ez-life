@@ -1,13 +1,15 @@
 'use client';
 
-import React from 'react';
-import { Skeleton } from '@/components/ui/skeleton';
+import React, { useState } from 'react';
+import { cn } from '@/lib/utils';
 import type { QuickRecordKind, QuickRecordTab } from './QuickRecordSheet';
 import type { FinancesTab } from './FinancesScreen';
 import type { RegistrationPrefill } from '../../core/use-cases/buildRegistrationPrefill';
+import type { LoanFocus } from '../../core/use-cases/paletteCommand';
 import type { SetupChecklistKey } from '../../core/domain/models/types';
 import { useSummaryData } from '../hooks/useSummaryData';
 import { useHideAmounts } from '../hooks/useHideAmounts';
+import { DashboardSkeleton } from './skeletons';
 import BalanceHero from './summary/BalanceHero';
 import PendingRegistrations from './summary/PendingRegistrations';
 import AccountsAndDebts from './summary/AccountsAndDebts';
@@ -32,6 +34,10 @@ interface Props {
   onAddCreditLimit?: (accountId: string) => void;
   /** Opens the corresponding onboarding step in settings mode from the setup checklist card. */
   onCompleteSetup?: (key: SetupChecklistKey) => void;
+  /** Navigates to Finanzas -> Préstamos focused on a specific debt/card/loan. */
+  onOpenDebt?: (target: LoanFocus) => void;
+  /** Opens QuickRecordSheet on the transfer tab. */
+  onTransfer?: (preset?: { fromAccountId?: string; toAccountId?: string; description?: string }) => void;
 }
 
 /**
@@ -55,27 +61,45 @@ export default function Dashboard({
   onRegisterPending,
   onAddCreditLimit,
   onCompleteSetup,
+  onOpenDebt,
+  onTransfer,
 }: Props) {
-  const { loading, view, register, skip, dismissChecklist } = useSummaryData(userId, refDateProp);
+  const { loading, fetching, view, register, skip, dismissChecklist } = useSummaryData(userId, refDateProp);
   const { hidden, toggle } = useHideAmounts();
+  const [skippingKey, setSkippingKey] = useState<string | null>(null);
+  const [dismissingChecklist, setDismissingChecklist] = useState(false);
+
+  const handleSkip = async (item: Parameters<typeof skip>[0]) => {
+    if (skippingKey) return;
+    setSkippingKey(item.key);
+    try {
+      await skip(item);
+    } finally {
+      setSkippingKey(null);
+    }
+  };
+
+  const handleDismissChecklist = async () => {
+    if (dismissingChecklist) return;
+    setDismissingChecklist(true);
+    try {
+      await dismissChecklist();
+    } finally {
+      setDismissingChecklist(false);
+    }
+  };
 
   if (loading) {
-    return (
-      <div
-        className="mx-auto min-h-[100dvh] w-full max-w-[720px] space-y-4"
-        aria-busy="true"
-        data-testid="dashboard-loading"
-      >
-        <Skeleton className="h-40 w-full rounded-3xl" />
-        <Skeleton className="h-32 w-full rounded-3xl" />
-        <Skeleton className="h-44 w-full rounded-3xl" />
-      </div>
-    );
+    return <DashboardSkeleton />;
   }
 
   return (
     <div
-      className="mx-auto w-full max-w-[720px] space-y-4 md:space-y-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200"
+      className={cn(
+        'mx-auto w-full max-w-[720px] space-y-4 md:space-y-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-200 transition-opacity',
+        fetching && 'opacity-75',
+      )}
+      aria-busy={fetching || undefined}
       data-testid="summary-dashboard"
     >
       <h1 className="sr-only">Resumen</h1>
@@ -88,8 +112,9 @@ export default function Dashboard({
         <PendingRegistrations
           items={view.pending}
           hidden={hidden}
+          skippingKey={skippingKey}
           onRegister={item => onRegisterPending?.(register(item))}
-          onSkip={item => void skip(item)}
+          onSkip={item => void handleSkip(item)}
         />
       )}
 
@@ -99,6 +124,8 @@ export default function Dashboard({
         debts={view.debts}
         hidden={hidden}
         onAddCreditLimit={onAddCreditLimit}
+        onOpenDebt={onOpenDebt}
+        onTransfer={onTransfer}
       />
 
       {/* 4. 50/30/20 compacto */}
@@ -115,8 +142,9 @@ export default function Dashboard({
       {/* 6. Checklist de configuración */}
       <SetupChecklistCard
         checklist={view.checklist}
+        dismissing={dismissingChecklist}
         onOpenStep={key => onCompleteSetup?.(key)}
-        onDismiss={() => void dismissChecklist()}
+        onDismiss={() => void handleDismissChecklist()}
       />
     </div>
   );

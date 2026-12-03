@@ -11,7 +11,7 @@ export type PaletteKind = 'action' | 'route' | 'movement' | 'task' | 'habit' | '
 export type PaletteActionId =
   | 'new-expense' | 'new-income' | 'transfer' | 'new-habit' | 'new-task' | 'new-goal' | 'new-savings-goal' | 'toggle-theme';
 
-export type PaletteFinancesTab = 'movements' | 'budget' | 'loans';
+export type PaletteFinancesTab = 'movements' | 'budget' | 'loans' | 'config';
 
 export type PalettePayload =
   | { type: 'action'; action: PaletteActionId }
@@ -74,10 +74,11 @@ const ROUTES: RouteDef[] = [
   { route: 'finances', financesTab: 'movements', title: 'Finanzas', subtitle: 'Movimientos del mes', keywords: ['movimientos', 'gastos', 'ingresos', 'historial'] },
   { route: 'finances', financesTab: 'budget', title: 'Regla 50/30/20', subtitle: 'Finanzas · presupuesto por categoría de distribución', keywords: ['presupuesto', 'finanzas', 'buckets', 'necesidades'] },
   { route: 'finances', financesTab: 'loans', title: 'Préstamos', subtitle: 'Finanzas · cuotas y deudas', keywords: ['deudas', 'cuotas', 'finanzas', 'prestamo'] },
+  { route: 'finances', financesTab: 'config', title: 'Configurar finanzas', subtitle: 'Finanzas · cuentas, ingresos, recurrentes y categorías', keywords: ['cuentas', 'ingresos', 'categorias', 'porcentajes', 'recurrentes', 'tipo de cambio', 'configuracion'] },
   { route: 'control', title: 'Control & Hábitos', subtitle: 'Hábitos, tareas y metas', keywords: ['control', 'habitos', 'tareas', 'metas'] },
   { route: 'shared-space', title: 'Espacio Compartido', subtitle: 'Gastos compartidos', keywords: ['compartido', 'grupo', 'espacio', 'saldos'] },
   { route: 'progress', title: 'Mi Progreso', subtitle: 'Logros personales', keywords: ['logros', 'progreso', 'insignias'], gamified: true },
-  { route: 'settings', title: 'Ajustes', subtitle: 'Perfil, cuentas y preferencias', keywords: ['configuracion', 'ajustes', 'cuentas', 'notificaciones', 'exportar'] },
+  { route: 'settings', title: 'Ajustes', subtitle: 'Perfil, notificaciones, apariencia y datos', keywords: ['configuracion', 'ajustes', 'notificaciones', 'exportar'] },
 ];
 
 function goalSubtitle(goal: Goal): string {

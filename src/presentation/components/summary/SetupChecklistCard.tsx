@@ -15,6 +15,7 @@ const ITEM_LABELS: Record<SetupChecklistKey, string> = {
 
 interface Props {
   checklist: SetupChecklist;
+  dismissing?: boolean;
   onOpenStep: (key: SetupChecklistKey) => void;
   onDismiss: () => void;
 }
@@ -23,7 +24,7 @@ interface Props {
  * Section 6 of the minimalist Summary: "Completa tu configuración · N de 4" (spec 013 FR-027..FR-029).
  * Hidden automatically when dismissed or when all 4 items are done.
  */
-export default function SetupChecklistCard({ checklist, onOpenStep, onDismiss }: Props) {
+export default function SetupChecklistCard({ checklist, dismissing = false, onOpenStep, onDismiss }: Props) {
   if (!checklist.visible) return null;
 
   return (
@@ -41,11 +42,12 @@ export default function SetupChecklistCard({ checklist, onOpenStep, onDismiss }:
           type="button"
           variant="ghost"
           size="icon"
+          loading={dismissing}
           aria-label="Descartar lista de configuración"
           className="-my-2 -mr-2 min-h-11 min-w-11 text-muted-foreground"
           onClick={onDismiss}
         >
-          <X className="size-4" aria-hidden="true" />
+          {!dismissing && <X className="size-4" aria-hidden="true" />}
         </Button>
       </div>
 

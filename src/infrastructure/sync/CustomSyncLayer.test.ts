@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { waitFor } from '@testing-library/react';
 import { CustomSyncLayer } from './CustomSyncLayer';
+import { onSyncStateChange } from './syncEvents';
 import { db } from '../db/db';
 const mocks = vi.hoisted(() => ({ from: vi.fn(), rpc: vi.fn(), user: 'A' as string | null }));
 vi.mock('../supabase/client', () => ({ getSupabaseBrowserClient: () => ({
@@ -163,5 +165,49 @@ describe('CustomSyncLayer', () => {
     expect(await new CustomSyncLayer().sync()).toBe(true);
     errors.add('profiles');
     expect(await new CustomSyncLayer().sync()).toBe(false);
+  });
+
+  it('pulls wave 1 in parallel before wave 2 and wave 3, emitting sync state transitions', async () => {
+    const started: string[] = [];
+    const gates: Record<string, () => void> = {};
+    const states: boolean[] = [];
+    const unsubscribe = onSyncStateChange(syncing => { states.push(syncing); });
+
+    mocks.from.mockImplementation((table: string) => {
+      started.push(table);
+      const query = {
+        select: () => query, order: () => query, limit: () => query, gt: () => query,
+        then: (resolve: (value: unknown) => void) => {
+          if (table === 'profiles') {
+            gates.profiles = () => resolve({ data: [], error: null });
+            return;
+          }
+          if (table === 'expense_categories') {
+            gates.expense_categories = () => resolve({ data: [], error: null });
+            return;
+          }
+          resolve({ data: [], error: null });
+        },
+      };
+      return query;
+    });
+
+    const syncPromise = new CustomSyncLayer().sync();
+    await waitFor(() => expect(started).toContain('payment_accounts'));
+    // Wave 1 tables start concurrently even while `profiles` is still pending, whereas Wave 2 waits.
+    expect(started).toContain('habits');
+    expect(started).not.toContain('expense_categories');
+    expect(started).not.toContain('movements');
+
+    gates.profiles?.();
+    await waitFor(() => expect(started).toContain('expense_categories'));
+    expect(started).not.toContain('movements');
+
+    gates.expense_categories?.();
+    await waitFor(() => expect(started).toContain('movements'));
+
+    expect(await syncPromise).toBe(true);
+    expect(states).toEqual([true, false]);
+    unsubscribe();
   });
 });

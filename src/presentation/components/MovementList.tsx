@@ -15,8 +15,8 @@ import { Panel } from '@/components/ui/panel';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Money } from '@/components/ui/money';
-import { Skeleton } from '@/components/ui/skeleton';
 import { Sheet, SheetContent } from '@/components/ui/sheet';
+import { FinancesMovementsSkeleton } from './skeletons';
 import MovementForm from './MovementForm';
 import MovementToolbar from './finances/MovementToolbar';
 import { MovementCard } from './finances/MovementRows';
@@ -139,9 +139,7 @@ export default function MovementList({
   if (loading) {
     return (
       <section aria-label="Historial de movimientos" data-testid="history-panel" className="flex flex-col gap-3" aria-busy="true">
-        <Skeleton className="h-28 w-full rounded-card" />
-        <Skeleton className="h-16 w-full rounded-2xl" />
-        <Skeleton className="h-16 w-full rounded-2xl" />
+        <FinancesMovementsSkeleton />
       </section>
     );
   }

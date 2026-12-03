@@ -50,6 +50,8 @@ describe('ConfirmDialog (spec 015 FR-008)', () => {
     await user.click(confirmBtn);
     expect(onConfirm).toHaveBeenCalledTimes(1);
     expect(confirmBtn).toBeDisabled();
+    expect(confirmBtn).toHaveAttribute('aria-busy', 'true');
+    expect(confirmBtn.querySelector('.animate-spin')).not.toBeNull();
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
 
     resolveConfirm();

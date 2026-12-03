@@ -4,12 +4,11 @@ import React from 'react';
 import dynamic from 'next/dynamic';
 import { BarChart3 } from 'lucide-react';
 import { CollapsibleSection } from '@/components/ui/collapsible-section';
-import { Skeleton } from '@/components/ui/skeleton';
+import { GoalDashboardSkeleton, HabitDashboardSkeleton, TaskDashboardSkeleton } from '../skeletons';
 
-const ChartFallback = () => <Skeleton className="h-48 w-full rounded-card" />;
-const HabitDashboard = dynamic(() => import('../HabitDashboard'), { loading: ChartFallback });
-const TaskDashboard = dynamic(() => import('../TaskDashboard'), { loading: ChartFallback });
-const GoalDashboard = dynamic(() => import('../GoalDashboard'), { loading: ChartFallback });
+const HabitDashboard = dynamic(() => import('../HabitDashboard'), { loading: HabitDashboardSkeleton });
+const TaskDashboard = dynamic(() => import('../TaskDashboard'), { loading: TaskDashboardSkeleton });
+const GoalDashboard = dynamic(() => import('../GoalDashboard'), { loading: GoalDashboardSkeleton });
 
 /**
  * "Analítica": full dashboards of habits, tasks and goals, collapsed by default inside

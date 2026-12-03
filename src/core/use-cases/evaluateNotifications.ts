@@ -248,8 +248,10 @@ export function evaluateNotifications(params: EvaluateNotificationsParams): NewN
   }
 
   // 9. register_due — once per item and month via the existing Notification
-  // pipeline (Principio XI, spec 013 FR-017, SC-004).
+  // pipeline (Principio XI, spec 013 FR-017, SC-004). Only scheduled items with
+  // a configured day emit a register_due notification.
   for (const item of pendingRegistrations) {
+    if (item.day === undefined) continue;
     if (hasEquivalent(existingNotifications, 'register_due', item.key, monthKey)) continue;
 
     notifications.push({

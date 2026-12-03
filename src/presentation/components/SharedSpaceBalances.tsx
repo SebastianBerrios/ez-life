@@ -12,7 +12,7 @@ import { useSharedSpaceRealtime } from '../hooks/useSharedSpaceRealtime';
 import { HideAmountsToggle } from './summary/HideAmountsToggle';
 import { Panel } from '@/components/ui/panel';
 import { Money } from '@/components/ui/money';
-import { Skeleton } from '@/components/ui/skeleton';
+import { SharedSpaceBalancesSkeleton } from './skeletons';
 import { cn } from '@/lib/utils';
 
 interface Props {
@@ -58,7 +58,7 @@ export default function SharedSpaceBalances({ spaceId, currentUserId, refreshKey
   }, []);
 
   if (loading) {
-    return <Skeleton className="h-24 w-full rounded-card" />;
+    return <SharedSpaceBalancesSkeleton />;
   }
 
   const summary = buildSharedSpaceSummary(balances, currentUserId, memberNames);
