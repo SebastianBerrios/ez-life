@@ -42,7 +42,13 @@ describe('describeMovement', () => {
   it('uses the income source as category and never a bucket', () => {
     const d = describeMovement({ ...base, type: 'INCOME', income_source_id: 'i1', distribution_category_id: 'b1' }, lookups);
     expect(d).toMatchObject({ kind: 'income', title: 'Sueldo', category: 'Sueldo', bucketLabel: null });
-    expect(describeMovement({ ...base, type: 'INCOME' }, lookups).title).toBe('Sin descripción');
+    expect(describeMovement({ ...base, type: 'INCOME' }, lookups).title).toBe('Ingreso puntual');
+    expect(describeMovement({ ...base, type: 'INCOME', description: 'Dinero regalado' }, lookups)).toMatchObject({
+      kind: 'income',
+      title: 'Dinero regalado',
+      hasDescription: true,
+      category: null,
+    });
   });
 
   it('describes a transfer with origin and destination and no category', () => {

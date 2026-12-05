@@ -5,6 +5,7 @@ import { movementTypeLabel } from './exportMovements';
 export const NO_CATEGORY_LABEL = 'Sin categoría';
 export const NO_DESCRIPTION_LABEL = 'Sin descripción';
 export const TRANSFER_LABEL = 'Transferencia';
+export const OCCASIONAL_INCOME_LABEL = 'Ingreso puntual';
 
 /** id -> label tables used to turn a Movement into display text (all optional: missing ids degrade gracefully). */
 export interface MovementLookups {
@@ -72,7 +73,12 @@ export function describeMovement(movement: Movement, lookups: MovementLookups = 
 
   const bucket = kind === 'expense' && movement.distribution_category_id ? lookups.bucket[movement.distribution_category_id] : undefined;
 
-  const fallbackTitle = kind === 'transfer' ? TRANSFER_LABEL : category ?? NO_DESCRIPTION_LABEL;
+  const fallbackTitle =
+    kind === 'transfer'
+      ? TRANSFER_LABEL
+      : kind === 'income'
+        ? category ?? OCCASIONAL_INCOME_LABEL
+        : category ?? NO_DESCRIPTION_LABEL;
   return {
     kind,
     title: description || fallbackTitle,

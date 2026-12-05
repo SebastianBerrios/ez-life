@@ -28,7 +28,14 @@ import { calendarKey, combineDateAndTime, parseCalendarDate, timeKey } from '../
 import { defaultCashAccountId } from '../../core/use-cases/defaultPaymentAccount';
 import { validateMovementAmount } from '../../core/use-cases/validateMovementAmount';
 import { validateBalanceAdjustment } from '../../core/use-cases/validateBalanceAdjustment';
-import { bucketLabel, canShareExpense, isLongCategoryList, validateMovementSelection } from '../../core/use-cases/quickRecordRules';
+import {
+  bucketLabel,
+  canShareExpense,
+  isLongCategoryList,
+  NO_INCOME_SOURCE_VALUE,
+  resolveInitialIncomeSourceId,
+  validateMovementSelection,
+} from '../../core/use-cases/quickRecordRules';
 import { usableAccounts } from '../../core/use-cases/transferAccounts';
 import { countActiveFields, formatMoreOptionsLabel, hasAdvancedFieldError } from '../../core/use-cases/formAdvancedFields';
 import { DomainError } from '../../core/domain/errors/DomainError';
@@ -237,11 +244,7 @@ export default function MovementForm({
         }
       }
       const requestedIncomeSourceId = movement?.income_source_id ?? links?.income_source_id ?? initialValues?.incomeSourceId;
-      if (requestedIncomeSourceId && sources.some(s => s.id === requestedIncomeSourceId)) {
-        setIncomeSourceId(requestedIncomeSourceId);
-      } else if (!movement?.income_source_id) {
-        setIncomeSourceId(sources[0]?.id ?? '');
-      }
+      setIncomeSourceId(resolveInitialIncomeSourceId(requestedIncomeSourceId, sources.map(s => s.id)));
       setDataLoaded(true);
     };
     void loadData().catch(() => {
@@ -282,7 +285,6 @@ export default function MovementForm({
   const effectiveSpaceId = sharedSpaces.some(s => s.id === shareSpaceId) ? shareSpaceId : sharedSpaces[0]?.id ?? '';
 
   const activeAdvancedCount = countActiveFields([
-    Boolean(expenseSubcategoryId),
     date !== initialDateRef.current || time !== initialTimeRef.current,
     shareOn,
     Boolean(savingsGoalId),
@@ -673,7 +675,7 @@ export default function MovementForm({
               <Input
                 id="quick-natural-phrase"
                 type="text"
-                placeholder="Ej. 25 almuerzo yape"
+                placeholder={type === 'INCOME' ? 'Ej. 150 trabajo extra yape' : 'Ej. 25 almuerzo yape'}
                 value={quickPhrase}
                 onChange={e => setQuickPhrase(e.target.value)}
                 onKeyDown={e => {
@@ -851,12 +853,25 @@ export default function MovementForm({
 
           {type === 'INCOME' && !isAdjustment && (
             <div>
-              <FieldLabel htmlFor="income-source">Fuente de ingreso</FieldLabel>
-              <Select value={incomeSourceId} onValueChange={value => { setIncomeSourceId(value ?? ''); setFormError(null); }} required>
-                <SelectTrigger id="income-source" className="w-full"><SelectValue placeholder="Seleccionar fuente" /></SelectTrigger>
-                <SelectContent>{incomeSources.map(source => <SelectItem key={source.id} value={source.id}>{source.name}</SelectItem>)}</SelectContent>
+              <FieldLabel htmlFor="income-source" hint="Opcional">Fuente de ingreso</FieldLabel>
+              <Select
+                value={incomeSourceId || NO_INCOME_SOURCE_VALUE}
+                onValueChange={value => {
+                  setIncomeSourceId(!value || value === NO_INCOME_SOURCE_VALUE ? '' : value);
+                  setFormError(null);
+                }}
+              >
+                <SelectTrigger id="income-source" className="w-full"><SelectValue placeholder="Sin fuente (ingreso puntual)" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_INCOME_SOURCE_VALUE}>Sin fuente (ingreso puntual)</SelectItem>
+                  {incomeSources.map(source => <SelectItem key={source.id} value={source.id}>{source.name}</SelectItem>)}
+                </SelectContent>
               </Select>
-              {dataLoaded && incomeSources.length === 0 && <p className="mt-1 text-body-md text-muted-foreground">Agrega una fuente de ingreso desde Ajustes.</p>}
+              {dataLoaded && incomeSources.length === 0 && (
+                <p className="mt-1 text-body-sm text-muted-foreground">
+                  Puedes guardar ingresos puntuales sin fuente o configurar fuentes recurrentes en Ajustes.
+                </p>
+              )}
             </div>
           )}
 
@@ -872,40 +887,71 @@ export default function MovementForm({
                   <div
                     role="radiogroup"
                     aria-labelledby={categoryLabelId}
-                    className={cn('grid gap-2', categoryListIsLong && 'max-h-72 overflow-y-auto pr-1')}
+                    className={cn('grid gap-2', categoryListIsLong && 'max-h-80 overflow-y-auto pr-1')}
                   >
                     {allExpenseCategories.map(category => {
                       const checked = category.id === expenseCategoryId;
                       const Icon = categoryIcon(category.name);
                       const bucket = distCategories.find(b => b.id === category.distribution_category_id);
                       return (
-                        <label
+                        <div
                           key={category.id}
                           className={cn(
-                            'flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl border p-2.5 transition-colors has-[:focus-visible]:shadow-focus',
+                            'rounded-2xl border transition-colors',
                             checked ? 'border-primary/40 bg-surface-2' : 'border-transparent bg-surface-2/40 hover:bg-surface-2'
                           )}
                         >
-                          <input
-                            type="radio"
-                            name="expense-category"
-                            className="sr-only"
-                            checked={checked}
-                            onChange={() => handleSelectCategory(category)}
-                          />
-                          <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', checked ? 'bg-primary/15 text-primary' : 'bg-card text-muted-foreground')}>
-                            <Icon className="size-[18px]" aria-hidden="true" />
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-body-md font-medium text-foreground">{category.name}</span>
-                            <span className="block truncate text-body-sm text-muted-foreground">{bucketLabel(bucket)}</span>
-                          </span>
-                          {checked && (
-                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" aria-hidden="true">
-                              <Check className="size-3.5" strokeWidth={3} />
+                          <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl p-2.5 has-[:focus-visible]:shadow-focus">
+                            <input
+                              type="radio"
+                              name="expense-category"
+                              className="sr-only"
+                              checked={checked}
+                              onChange={() => handleSelectCategory(category)}
+                            />
+                            <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', checked ? 'bg-primary/15 text-primary' : 'bg-card text-muted-foreground')}>
+                              <Icon className="size-[18px]" aria-hidden="true" />
                             </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate text-body-md font-medium text-foreground">{category.name}</span>
+                              <span className="block truncate text-body-sm text-muted-foreground">{bucketLabel(bucket)}</span>
+                            </span>
+                            {checked && (
+                              <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" aria-hidden="true">
+                                <Check className="size-3.5" strokeWidth={3} />
+                              </span>
+                            )}
+                          </label>
+                          {checked && subcategories.length > 0 && (
+                            <div className="border-t border-border/50 px-3 pt-2.5 pb-3" data-testid="inline-subcategories">
+                              <div className="mb-2 flex items-center justify-between gap-2">
+                                <span id={subcategoryLabelId} className="text-label-xs text-muted-foreground">Subcategoría</span>
+                                <span className="text-label-xs text-muted-foreground">Opcional</span>
+                              </div>
+                              <div role="group" aria-labelledby={subcategoryLabelId} className="flex flex-wrap gap-1.5">
+                                {subcategories.map(sub => {
+                                  const selected = sub.id === expenseSubcategoryId;
+                                  return (
+                                    <button
+                                      key={sub.id}
+                                      type="button"
+                                      aria-pressed={selected}
+                                      onClick={() => setExpenseSubcategoryId(selected ? '' : sub.id)}
+                                      className={cn(
+                                        'min-h-11 rounded-full border px-3 text-body-sm outline-none transition-colors focus-visible:shadow-focus',
+                                        selected
+                                          ? 'border-primary/50 bg-primary/15 font-medium text-primary-ink shadow-sm'
+                                          : 'border-border/60 bg-card text-muted-foreground hover:border-border hover:text-foreground'
+                                      )}
+                                    >
+                                      {sub.name}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
                           )}
-                        </label>
+                        </div>
                       );
                     })}
                   </div>
@@ -925,7 +971,7 @@ export default function MovementForm({
               type="text"
               id="description"
               aria-invalid={adjustmentError ? true : undefined}
-              placeholder={isAdjustment ? 'Ej. Reembolso extraordinario' : 'Ej. Almuerzo, taxi...'}
+              placeholder={isAdjustment ? 'Ej. Reembolso extraordinario' : type === 'INCOME' ? 'Ej. Regalo, trabajo extra...' : 'Ej. Almuerzo, taxi...'}
               value={description}
               onChange={(e) => {
                 setDescription(e.target.value);
@@ -946,31 +992,6 @@ export default function MovementForm({
           testId="movement-more-options"
         >
           <div className="space-y-4">
-            {type === 'EXPENSE' && !isAdjustment && dataLoaded && subcategories.length > 0 && (
-              <div>
-                <FieldLabel id={subcategoryLabelId} hint="Opcional">Subcategoría</FieldLabel>
-                <div role="group" aria-labelledby={subcategoryLabelId} className="flex flex-wrap gap-2">
-                  {subcategories.map(sub => {
-                    const selected = sub.id === expenseSubcategoryId;
-                    return (
-                      <button
-                        key={sub.id}
-                        type="button"
-                        aria-pressed={selected}
-                        onClick={() => setExpenseSubcategoryId(selected ? '' : sub.id)}
-                        className={cn(
-                          'min-h-11 rounded-full border px-3.5 text-sm outline-none transition-colors focus-visible:shadow-focus',
-                          selected ? 'border-primary/40 bg-card font-medium text-foreground shadow-sm' : 'border-transparent bg-card/60 text-muted-foreground hover:bg-card hover:text-foreground'
-                        )}
-                      >
-                        {sub.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-
             <div>
               <FieldLabel icon={CalendarDays}>Fecha y hora</FieldLabel>
               <DateTimeRow date={date} time={time} onDateChange={(v) => { setDate(v); setDateError(null); }} onTimeChange={(v) => { setTime(v); setDateError(null); }} />

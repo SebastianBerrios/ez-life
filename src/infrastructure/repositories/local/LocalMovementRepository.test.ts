@@ -22,10 +22,18 @@ it('blocks ownership changes, invalid relationships and direct edits/deletes of 
   await db.movements.put({ ...saved, is_linked: true });
   await expect(repo.save(saved)).rejects.toThrow(/origen/); await expect(repo.delete(saved.id, 'A')).rejects.toThrow(/origen/);
 });
-it('requires an owned source for income and prevents deleting associated sources', async () => {
-  const income = new LocalIncomeSourceRepository(); const source = await income.save({ id: '', user_id: 'A', name: 'Sueldo', amount: 10000 });
+it('allows income without source, validates owned sources when provided, and prevents deleting associated sources', async () => {
+  const income = new LocalIncomeSourceRepository();
+  const source = await income.save({ id: '', user_id: 'A', name: 'Sueldo', amount: 10000 });
+  const foreignSource = await income.save({ id: '', user_id: 'B', name: 'Otro', amount: 5000 });
   const repo = new LocalMovementRepository();
-  await expect(repo.save({ ...base, type: 'INCOME', distribution_category_id: undefined, expense_category_id: undefined })).rejects.toThrow(/fuente/);
+
+  const occasional = await repo.save({ ...base, type: 'INCOME', distribution_category_id: undefined, expense_category_id: undefined });
+  expect(occasional.income_source_id).toBeUndefined();
+
+  await expect(repo.save({ ...base, type: 'INCOME', distribution_category_id: undefined, expense_category_id: undefined, income_source_id: 'missing' })).rejects.toThrow(/fuente/);
+  await expect(repo.save({ ...base, type: 'INCOME', distribution_category_id: undefined, expense_category_id: undefined, income_source_id: foreignSource.id })).rejects.toThrow(/fuente/);
+
   await repo.save({ ...base, type: 'INCOME', distribution_category_id: undefined, expense_category_id: undefined, income_source_id: source.id });
   await expect(income.delete(source.id)).rejects.toThrow(/asociados/);
 });

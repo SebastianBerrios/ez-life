@@ -31,6 +31,20 @@ export function canShareExpense({ editing, type, isAdjustment, activeSpaces }: S
   return !editing && type === 'EXPENSE' && !isAdjustment && activeSpaces >= 1;
 }
 
+export const NO_INCOME_SOURCE_VALUE = '__none__';
+
+/**
+ * Keeps an explicitly requested income source (edit or "Por registrar" prefill) when it still
+ * exists, otherwise defaults to '' ("Sin fuente (ingreso puntual)").
+ */
+export function resolveInitialIncomeSourceId(
+  requestedId: string | undefined,
+  availableIds: readonly string[],
+): string {
+  if (requestedId && availableIds.includes(requestedId)) return requestedId;
+  return '';
+}
+
 export interface MovementSelectionInput {
   type: MovementType;
   isAdjustment: boolean;
@@ -39,15 +53,12 @@ export interface MovementSelectionInput {
 }
 
 /**
- * The repository rejects a movement without these links; checking before the write lets the form
- * explain what is missing next to the field instead of failing at save time.
+ * Checks required links before saving an expense so the form can explain what is missing next to
+ * the field instead of failing at save time. Occasional incomes without an income source are valid.
  */
 export function validateMovementSelection(input: MovementSelectionInput): void {
   if (input.isAdjustment) return;
   if (input.type === 'EXPENSE' && !input.expenseCategoryId) {
     throw new DomainError('Selecciona una categoría de gasto.');
-  }
-  if (input.type === 'INCOME' && !input.incomeSourceId) {
-    throw new DomainError('Selecciona una fuente de ingreso.');
   }
 }

@@ -76,4 +76,27 @@ describe('Segmented', () => {
     expect(screen.getByRole('tab', { name: 'Movimientos' })).toHaveAttribute('tabindex', '0');
     expect(screen.getByRole('tab', { name: 'Préstamos' })).toHaveAttribute('tabindex', '-1');
   });
+
+  it('supports mobileStacked with equal columns and full keyboard/click selection', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <Segmented
+        ariaLabel="Tipo de registro"
+        fullWidth
+        mobileStacked
+        value="movements"
+        onValueChange={onChange}
+        options={options}
+      />
+    );
+    const tablist = screen.getByRole('tablist', { name: 'Tipo de registro' });
+    expect(tablist).toHaveClass('grid-flow-col', 'auto-cols-fr');
+    const target = screen.getByRole('tab', { name: 'Préstamos' });
+    await user.click(target);
+    expect(onChange).toHaveBeenCalledWith('loans');
+    target.focus();
+    await user.keyboard('{Home}');
+    expect(onChange).toHaveBeenCalledWith('movements');
+  });
 });

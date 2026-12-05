@@ -221,6 +221,7 @@ function QuickRecordBody({
           ariaLabel="Tipo de registro"
           idPrefix="quick-record"
           fullWidth
+          mobileStacked
           value={tab}
           onValueChange={value => setTab(value as QuickRecordTab)}
           options={TAB_OPTIONS}

@@ -6,7 +6,7 @@ import { Badge } from '@/components/ui/badge';
 import { Money } from '@/components/ui/money';
 import { cn } from '@/lib/utils';
 import type { Movement } from '../../../core/domain/models/types';
-import { describeMovement, type MovementDescription, type MovementLookups } from '../../../core/use-cases/describeMovement';
+import { describeMovement, OCCASIONAL_INCOME_LABEL, type MovementDescription, type MovementLookups } from '../../../core/use-cases/describeMovement';
 import { formatMoney } from '../../../core/use-cases/formatMoney';
 import { timeKey } from '../../../core/use-cases/calendar';
 import { categoryIcon } from '../quickRecordUi';
@@ -56,7 +56,7 @@ function StateBadges({ description }: { description: MovementDescription }) {
 function subLine(description: MovementDescription): string {
   if (description.kind === 'transfer') return 'Transferencia';
   if (!description.hasDescription) return 'Sin descripción';
-  if (description.kind === 'income') return description.category ?? 'Ingreso';
+  if (description.kind === 'income') return description.category ?? OCCASIONAL_INCOME_LABEL;
   return description.subcategory ? `${description.category} / ${description.subcategory}` : description.category ?? '';
 }
 

@@ -1,5 +1,11 @@
 import { describe, it, expect } from 'vitest';
-import { bucketLabel, canShareExpense, isLongCategoryList, validateMovementSelection } from './quickRecordRules';
+import {
+  bucketLabel,
+  canShareExpense,
+  isLongCategoryList,
+  resolveInitialIncomeSourceId,
+  validateMovementSelection,
+} from './quickRecordRules';
 import { DomainError } from '../domain/errors/DomainError';
 
 describe('canShareExpense', () => {
@@ -38,12 +44,27 @@ describe('validateMovementSelection', () => {
     expect(() => validateMovementSelection({ type: 'EXPENSE', isAdjustment: false })).toThrow(DomainError);
     expect(() => validateMovementSelection({ type: 'EXPENSE', isAdjustment: false, expenseCategoryId: 'c' })).not.toThrow();
   });
-  it('requires an income source for an income', () => {
-    expect(() => validateMovementSelection({ type: 'INCOME', isAdjustment: false })).toThrow('fuente de ingreso');
+  it('allows an income with or without an income source', () => {
+    expect(() => validateMovementSelection({ type: 'INCOME', isAdjustment: false })).not.toThrow();
     expect(() => validateMovementSelection({ type: 'INCOME', isAdjustment: false, incomeSourceId: 's' })).not.toThrow();
   });
   it('asks for nothing on an adjustment', () => {
     expect(() => validateMovementSelection({ type: 'EXPENSE', isAdjustment: true })).not.toThrow();
     expect(() => validateMovementSelection({ type: 'INCOME', isAdjustment: true })).not.toThrow();
+  });
+});
+
+describe('resolveInitialIncomeSourceId', () => {
+  it('returns the requested id when it exists in availableIds', () => {
+    expect(resolveInitialIncomeSourceId('salary', ['salary', 'freelance'])).toBe('salary');
+  });
+
+  it('returns empty string when requestedId is undefined even if sources exist', () => {
+    expect(resolveInitialIncomeSourceId(undefined, ['salary', 'freelance'])).toBe('');
+  });
+
+  it('returns empty string when requestedId is not in availableIds or availableIds is empty', () => {
+    expect(resolveInitialIncomeSourceId('deleted', ['salary'])).toBe('');
+    expect(resolveInitialIncomeSourceId('salary', [])).toBe('');
   });
 });

@@ -25,6 +25,8 @@ export interface SegmentedProps {
   mono?: boolean
   /** Stretch the options to fill the container. */
   fullWidth?: boolean
+  /** On narrow mobile viewports (< sm), stack icon above label across equal-width columns. */
+  mobileStacked?: boolean
   /** Enables `id` / `aria-controls` wiring with `SegmentedPanel`. */
   idPrefix?: string
   className?: string
@@ -41,6 +43,7 @@ function Segmented({
   ariaLabel,
   size = "md",
   fullWidth = false,
+  mobileStacked = false,
   idPrefix,
   className,
 }: SegmentedProps) {
@@ -89,7 +92,9 @@ function Segmented({
       data-slot="segmented"
       className={cn(
         "inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-border/60 bg-surface-2 p-1",
-        fullWidth && "flex w-full",
+        mobileStacked
+          ? "grid w-full grid-flow-col auto-cols-fr gap-0.5 overflow-visible rounded-2xl p-1 sm:flex sm:w-full sm:gap-1 sm:overflow-x-auto sm:rounded-full"
+          : fullWidth && "flex w-full",
         className
       )}
     >
@@ -115,9 +120,17 @@ function Segmented({
             onClick={() => onValueChange(option.value)}
             onKeyDown={(event) => handleKeyDown(event, option)}
             className={cn(
-              "relative inline-flex items-center justify-center rounded-full border border-transparent px-3.5 text-body-md font-medium whitespace-nowrap transition-colors outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-50 motion-safe:active:scale-[0.98]",
-              size === "sm" ? "h-9 min-h-9" : "h-11",
-              fullWidth ? "flex-1" : "shrink-0",
+              "relative inline-flex items-center justify-center border border-transparent font-medium whitespace-nowrap transition-colors outline-none focus-visible:shadow-focus disabled:pointer-events-none disabled:opacity-50 motion-safe:active:scale-[0.98]",
+              mobileStacked
+                ? cn(
+                    "min-w-0 min-h-12 rounded-xl px-1 py-1.5 sm:flex-[1_0_auto] sm:rounded-full sm:px-3.5 sm:py-0",
+                    size === "sm" ? "sm:h-9 sm:min-h-9" : "sm:h-11 sm:min-h-11"
+                  )
+                : cn(
+                    "rounded-full px-3.5 text-body-md",
+                    size === "sm" ? "h-9 min-h-9" : "h-11",
+                    fullWidth ? "flex-[1_0_auto]" : "shrink-0"
+                  ),
               selected
                 ? "text-foreground"
                 : "text-muted-foreground hover:text-foreground"
@@ -128,12 +141,22 @@ function Segmented({
                 layoutId={`segmented-pill-${pillId}`}
                 aria-hidden="true"
                 transition={SPRING_SNAPPY}
-                className="absolute inset-0 rounded-full border border-border/70 bg-card shadow-sm dark:border-border"
+                className={cn(
+                  "absolute inset-0 border border-border/70 bg-card shadow-sm dark:border-border",
+                  mobileStacked ? "rounded-xl sm:rounded-full" : "rounded-full"
+                )}
               />
             )}
-            <span className="relative z-10 inline-flex items-center gap-1.5 [&_svg]:size-4 [&_svg]:shrink-0">
+            <span
+              className={cn(
+                "relative z-10 inline-flex items-center [&_svg]:size-4 [&_svg]:shrink-0",
+                mobileStacked
+                  ? "max-w-full flex-col justify-center gap-0.5 text-label-xs sm:flex-row sm:gap-1.5 sm:text-body-md"
+                  : "gap-1.5"
+              )}
+            >
               {option.icon}
-              <span>{option.label}</span>
+              <span className={cn(mobileStacked && "max-w-full truncate")}>{option.label}</span>
               {option.count !== undefined && (
                 <span className="text-xs tabular-nums text-muted-foreground">
                   {option.count}

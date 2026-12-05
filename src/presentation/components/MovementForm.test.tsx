@@ -1,7 +1,7 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, it, expect, vi } from 'vitest';
+import { describe, it, expect, vi, beforeEach } from 'vitest';
 import MovementForm from './MovementForm';
 import { LocalMovementRepository } from '../../infrastructure/repositories/local/LocalMovementRepository';
 import { LocalCategoryRepository } from '../../infrastructure/repositories/local/LocalCategoryRepository';
@@ -9,11 +9,12 @@ import { LocalSavingsGoalRepository } from '../../infrastructure/repositories/lo
 import { defaultCashAccountId } from '../../core/use-cases/defaultPaymentAccount';
 
 const accountRows = vi.hoisted(() => ({ list: [] as unknown[] }));
+const incomeSourceRows = vi.hoisted(() => ({ list: [{ id: 'salary', name: 'Sueldo' }] as Array<{ id: string; name: string }> }));
 vi.mock('../../infrastructure/repositories/local/LocalPaymentAccountRepository', () => ({
   LocalPaymentAccountRepository: vi.fn(function () { return { getAll: vi.fn(async () => accountRows.list) }; }),
 }));
 vi.mock('../../infrastructure/repositories/local/LocalIncomeSourceRepository', () => ({
-  LocalIncomeSourceRepository: vi.fn(function () { return { getAll: vi.fn().mockResolvedValue([{ id: 'salary', name: 'Sueldo' }]) }; }),
+  LocalIncomeSourceRepository: vi.fn(function () { return { getAll: vi.fn(async () => incomeSourceRows.list) }; }),
 }));
 
 vi.mock('../../infrastructure/repositories/local/LocalMovementRepository');
@@ -21,6 +22,9 @@ vi.mock('../../infrastructure/repositories/local/LocalCategoryRepository');
 vi.mock('../../infrastructure/repositories/local/LocalSavingsGoalRepository');
 
 describe('MovementForm', () => {
+  beforeEach(() => {
+    incomeSourceRows.list = [{ id: 'salary', name: 'Sueldo' }];
+  });
   it('edits the original movement ID and preserves the selected date and income source', async () => {
     const user = userEvent.setup(); const save = vi.fn();
     vi.mocked(LocalMovementRepository).mockImplementation(function () { return { save } as unknown as LocalMovementRepository; });
@@ -356,16 +360,23 @@ describe('MovementForm', () => {
       expect(cards[0]).toBeChecked();
     });
 
-    it('shows subcategory chips for the chosen category and sends the category, bucket and subcategory', async () => {
+    it('shows subcategory chips inline inside the selected category card and sends the category, bucket and subcategory', async () => {
       accountRows.list = [];
       const save = mockRepositories();
       const user = userEvent.setup();
       renderForm({ type: 'EXPENSE' });
-      await user.click(await screen.findByRole('radio', { name: /Entretenimiento/ }));
-      await user.click(screen.getByRole('button', { name: /Más opciones/i }));
+      expect(await screen.findByRole('button', { name: 'Desayuno' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Almuerzo' })).toBeInTheDocument();
+      await user.click(screen.getByRole('radio', { name: /Entretenimiento/ }));
       expect(screen.queryByRole('button', { name: 'Desayuno' })).not.toBeInTheDocument();
-      await user.click(screen.getByRole('button', { name: 'Cine' }));
-      expect(screen.getByRole('button', { name: 'Cine' })).toHaveAttribute('aria-pressed', 'true');
+      const cinemaBtn = screen.getByRole('button', { name: 'Cine' });
+      await user.click(cinemaBtn);
+      expect(cinemaBtn).toHaveAttribute('aria-pressed', 'true');
+      expect(screen.getByRole('button', { name: /Más opciones/i })).toHaveTextContent('Más opciones');
+      await user.click(cinemaBtn);
+      expect(cinemaBtn).toHaveAttribute('aria-pressed', 'false');
+      await user.click(cinemaBtn);
+      expect(cinemaBtn).toHaveAttribute('aria-pressed', 'true');
       await user.type(screen.getByLabelText('Monto'), '25');
       fireEvent.submit(screen.getByTestId('movement-form'));
       await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
@@ -414,7 +425,7 @@ describe('MovementForm', () => {
       await screen.findByRole('combobox', { name: 'Fuente de ingreso' });
       fireEvent.submit(screen.getByTestId('movement-form'));
       await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
-        type: 'INCOME', amount: 4250, description: 'Bono', income_source_id: 'salary', expense_category_id: undefined, distribution_category_id: undefined,
+        type: 'INCOME', amount: 4250, description: 'Bono', income_source_id: undefined, expense_category_id: undefined, distribution_category_id: undefined,
       })));
     });
 
@@ -625,6 +636,92 @@ describe('MovementForm', () => {
           recurrence_month: '2026-11',
         })));
         expect(onComplete).toHaveBeenCalledTimes(1);
+      });
+    });
+
+    describe('source-optional incomes (spec 023)', () => {
+      it('defaults to "Sin fuente (ingreso puntual)" and saves an occasional income with amount only', async () => {
+        accountRows.list = [];
+        const save = mockRepositories();
+        const onComplete = vi.fn();
+        const user = userEvent.setup();
+        renderForm({ type: 'INCOME', onComplete });
+
+        const combo = await screen.findByRole('combobox', { name: 'Fuente de ingreso' });
+        expect(combo).toHaveTextContent('Sin fuente (ingreso puntual)');
+        await user.type(screen.getByLabelText('Monto'), '75');
+        fireEvent.submit(screen.getByTestId('movement-form'));
+
+        await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
+          type: 'INCOME',
+          amount: 7500,
+          income_source_id: undefined,
+        })));
+        expect(onComplete).toHaveBeenCalled();
+      });
+
+      it('saves an occasional income even when the user has zero configured income sources', async () => {
+        accountRows.list = [];
+        incomeSourceRows.list = [];
+        const save = mockRepositories();
+        const onComplete = vi.fn();
+        const user = userEvent.setup();
+        renderForm({ type: 'INCOME', onComplete });
+
+        const combo = await screen.findByRole('combobox', { name: 'Fuente de ingreso' });
+        expect(combo).toHaveTextContent('Sin fuente (ingreso puntual)');
+        expect(screen.getByText(/Puedes guardar ingresos puntuales sin fuente/)).toBeInTheDocument();
+
+        await user.type(screen.getByLabelText('Monto'), '120');
+        await user.type(screen.getByLabelText(/Concepto/i), 'Regalo de cumpleaños');
+        fireEvent.submit(screen.getByTestId('movement-form'));
+
+        await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
+          type: 'INCOME',
+          amount: 12000,
+          description: 'Regalo de cumpleaños',
+          income_source_id: undefined,
+        })));
+        expect(onComplete).toHaveBeenCalled();
+      });
+
+      it('allows picking a configured income source explicitly', async () => {
+        accountRows.list = [];
+        const save = mockRepositories();
+        const user = userEvent.setup();
+        renderForm({ type: 'INCOME' });
+
+        const combo = await screen.findByRole('combobox', { name: 'Fuente de ingreso' });
+        await user.click(combo);
+        await user.click(await screen.findByRole('option', { name: 'Sueldo' }));
+        await user.type(screen.getByLabelText('Monto'), '2500');
+        fireEvent.submit(screen.getByTestId('movement-form'));
+
+        await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
+          type: 'INCOME',
+          amount: 250000,
+          income_source_id: 'salary',
+        })));
+      });
+
+      it('prefills incomeSourceId when provided via initialValues and links', async () => {
+        accountRows.list = [];
+        const save = mockRepositories();
+        renderForm({
+          type: 'INCOME',
+          initialValues: { amountCents: 300000, incomeSourceId: 'salary' },
+          links: { income_source_id: 'salary' },
+        });
+
+        const combo = await screen.findByRole('combobox', { name: 'Fuente de ingreso' });
+        await waitFor(() => expect(combo).toHaveTextContent('Sueldo'));
+        fireEvent.submit(screen.getByTestId('movement-form'));
+
+        await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({
+          type: 'INCOME',
+          amount: 300000,
+          income_source_id: 'salary',
+        })));
       });
     });
   });
